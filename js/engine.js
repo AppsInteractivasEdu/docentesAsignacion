@@ -109,10 +109,15 @@
       const m = n.match(/^practica profesional (i|ii|iii|iv|v|vi)(\s|$)/);
       return m ? ROMAN.indexOf(m[1]) + 1 : 6;
     }
-    const m = n.match(/^practica pedagogica( investigativa)? (i|ii|iii|iv|v|vi)(\s|$)/);
-    return m ? ROMAN.indexOf(m[2]) + 1 : null;
+    // «Práctica Pedagógica e Investigativa» es como la nombra el plan anterior de Literatura.
+    const m = n.match(/^practica pedagogica( e)?( investigativa)? (i|ii|iii|iv|v|vi)(\s|$)/);
+    return m ? ROMAN.indexOf(m[3]) + 1 : null;
   }
   const ROMANO = n => (ROMAN[n - 1] || '').toUpperCase();
+  // Programas cuya PPI va en ciclos de dos semestres: cada docente permanece con el mismo grupo
+  // (I→II, III→IV, V→VI) y en 2027-I solo se ofertan PPI II, IV y VI (Práctica Profesional = VI).
+  const PPI_CICLO_DOS_SEMESTRES = ['Licenciatura en Literatura y Lengua Castellana'];
+  const esProgramaCicloPPI = p => PPI_CICLO_DOS_SEMESTRES.some(x => norm(x) === norm(p));
   function progN(p) {
     return norm(p).replace(/^licenciatura en /, '').replace(/ distancia$/, '').trim();
   }
@@ -1145,6 +1150,13 @@
     // bajo Lenguas Extranjeras, ya señaladas con "revisar clasificación") pierdan toda continuidad real
     // solo por quedar atrapadas en la regla de "solo progresión por nivel" sin tener ese nivel.
     const esPPIReal = c => esPPIc(c) && nivelPPI(c.asignatura) != null;
+    // PPI en ciclo de dos semestres (ver PPI_CICLO_DOS_SEMESTRES).
+    const enCiclo = c => esPPIReal(c) && esProgramaCicloPPI(c.programa);
+    const fueraDeCiclo = c => enCiclo(c) && nivelPPI(c.asignatura) % 2 === 1;
+    const grupoDe = c => c.grupoClave || c.id;
+    // En el ciclo, un docente acompaña un solo grupo: no se le propone en un segundo grupo de PPI.
+    const conOtroGrupo = (did, c) => enCiclo(c) && (asignados.get(did) || []).some(cid => { const o = cursoPorIdA.get(cid); return !!o && cid !== c.id && enCiclo(o) && grupoDe(o) !== grupoDe(c); });
+    const nivelAnterior = c => { const l = nivelPPI(c.asignatura); return l === 1 ? 6 : l - 1; };
     const mismaAsig = (c, h) => {
       if (esPPIReal(c)) return h.nivel != null && h.nivel === nivelPPI(c.asignatura);
       const a = tokens(c.asignatura);
@@ -1160,11 +1172,10 @@
         // En PPI no existe "continuidad" (repetir el mismo nivel): el docente siempre avanza al
         // siguiente nivel (I→II→…→VI/Práctica Profesional→I de nuevo). Por eso aquí solo se busca
         // quien dictó el nivel ANTERIOR en 2026-II — nunca el mismo nivel de esta asignatura.
-        const l = nivelPPI(c.asignatura);
-        if (l) {
-          const prev = l === 1 ? 6 : l - 1;
-          rows.filter(h => h.nivel === prev).forEach(h => out.push({ id: h.id, t: 'progresión', h }));
-        }
+        let ant = rows.filter(h => h.nivel === nivelAnterior(c));
+        // En el ciclo de dos semestres, cada grupo ofertado sigue con el docente de SU grupo.
+        if (enCiclo(c) && c.grupo) ant = ant.filter(h => Number(h.grupo) === c.grupo);
+        ant.forEach(h => out.push({ id: h.id, t: 'progresión', h }));
       } else rows.concat(filasFacultad).filter(h => mismaAsig(c, h)).forEach(h => out.push({ id: h.id, t: 'continuidad', h }));
       const vistos = new Set();
       return out.filter(o => { if (vistos.has(o.id)) return false; vistos.add(o.id); return true; });
@@ -1178,18 +1189,30 @@
     };
 
     // Pasada 1: continuidad y progresión (reservan carga primero). Pasada 2: resto de asignaturas.
-    [1, 2].forEach(pasada => auto.forEach(c => {
+    // Las PPI en ciclo van primero en la pasada 1: el docente ya tiene su grupo desde el semestre anterior.
+    const enOrden = pasada => pasada === 1 ? auto.slice().sort((a, b) => enCiclo(b) - enCiclo(a)) : auto;
+    [1, 2].forEach(pasada => enOrden(pasada).forEach(c => {
       const r = res.get(c.id);
       const info = evalPorPerfil.get(c.perfilId);
       const h = horasDe(c);
       if (pasada === 1) r.f7 = { bloqueos: [], dir: [], doc: [] };
       else if (r.docenteId) return;
       const f = r.f7;
+      if (fueraDeCiclo(c)) return; // no se oferta en 2027-I: no consume carga de nadie
+      // Grupo sin antecedente con su número: los docentes del nivel anterior quedan a la vista.
+      if (pasada === 1 && enCiclo(c) && c.grupo && !preferidos(c).length) {
+        const vistos = new Set();
+        (histPorProg.get(progN(c.programa)) || []).filter(x => x.nivel === nivelAnterior(c)).forEach(x => {
+          if (vistos.has(x.id)) return;
+          vistos.add(x.id);
+          f.bloqueos.push({ id: x.id, nombre: (profPorId.get(x.id) || x).nombre, t: 'progresión', motivo: 'en 2026-II acompañó el grupo ' + (x.grupo || 'sin número') + ' y este es el grupo ' + c.grupo });
+        });
+      }
       if (h > cfg.maxHoras) {
         r.excedeTope = true;
         // Práctica final repartida que aun así supera el tope: no se propone sola, pero quien venía en
         // el nivel anterior queda a la vista para que el Director lo seleccione a mano.
-        if (pasada === 1 && c.repartoDocentes > 1) preferidos(c).forEach(o => {
+        if (pasada === 1 && (c.repartoDocentes > 1 || enCiclo(c))) preferidos(c).forEach(o => {
           const prof = profPorId.get(o.id);
           f.bloqueos.push({ id: o.id, nombre: prof ? prof.nombre : o.h.nombre, t: o.t, motivo: 'superaría el límite máximo de ' + horasMax + ' horas de carga académica total en la Universidad del Magdalena (' + (cargaTot(o.id) + h) + ' h proyectadas)' });
         });
@@ -1204,6 +1227,7 @@
       if (pasada === 1) for (const o of preferidos(c)) {
         const prof = profPorId.get(o.id);
         const nom = prof ? prof.nombre : o.h.nombre;
+        if (conOtroGrupo(o.id, c)) { f.bloqueos.push({ id: o.id, nombre: nom, t: o.t, motivo: 'ya está propuesto con otro grupo de PPI, y en este programa cada docente acompaña un solo grupo' }); continue; }
         if (!prof) {
           // Caso especial de continuidad: no hay ficha de formación/experiencia con la que evaluar el
           // perfil, así que no se le puede exigir su cumplimiento. Se guarda como respaldo — solo se usa
@@ -1261,7 +1285,7 @@
         f.bloqueos = f.bloqueos.filter(b => b.id !== sf.id);
       }
       if (pasada === 2 && !elegible) {
-        const cand = info.lista.filter(x => x.ev.tier >= 1 && cabe(x));
+        const cand = info.lista.filter(x => x.ev.tier >= 1 && cabe(x) && !conOtroGrupo(x.id, c));
         elegible = cand.find(x => preAfin(x) && !hermanoYaTiene(c, x.id)) || cand.find(preAfin) || null;
         if (!elegible) {
           const ya = new Set(f.dir.map(x => x.id));
@@ -1355,6 +1379,11 @@
         r.estado = EST.PEND; r.observaciones.unshift('Marcada manualmente como "Por designar". Motivo: ' + (r.motivoManual || 'no indicado') + '.');
         return;
       }
+      if (!r.manual && fueraDeCiclo(c)) {
+        r.estado = EST.PEND;
+        r.observaciones.unshift('No se oferta en 2027-I: en ' + c.programa + ' cada docente permanece dos semestres con su grupo, por lo que este semestre solo van PPI II, IV y VI. No se propone docente; puede asignarse manualmente.');
+        return;
+      }
       if (!r.enAlcance && !r.manual) {
         r.estado = EST.PEND;
         r.observaciones.unshift('El ' + c.plan.toLowerCase() + ' no está incluido en la asignación automática (configuración). ' + (r.nIdoneos ? r.nIdoneos + ' profesores cumplen los requisitos verificables.' : ''));
@@ -1407,6 +1436,7 @@
       const obsF7 = [];
       if (f.tipo === 'continuidad' && ev.tier === 3) obsF7.push('Se propone continuidad desde 2026-II por cumplimiento verificado del perfil requerido.');
       if (f.tipo === 'progresión' && ev.tier === 3) obsF7.push('Se propone progresión de PPI ' + ROMANO(f.nivelOrigen) + ' a PPI ' + ROMANO(f.nivelDestino) + ', con verificación satisfactoria del perfil de destino.');
+      if (f.tipo === 'progresión' && enCiclo(c) && c.grupo && hist.some(x => x.id === prof.id && x.progN === progN(c.programa) && x.nivel === f.nivelOrigen && Number(x.grupo) === c.grupo)) obsF7.push('Sigue con el grupo ' + c.grupo + ', que acompañó en PPI ' + ROMANO(f.nivelOrigen) + ' en 2026-II (cada docente permanece dos semestres con su grupo).');
       if (r.esContinuidad) obsF7.push('Asignado por continuidad desde 2026-II. Motivo registrado: ' + (r.motivoManual || 'no indicado') + '.');
       if (r.manual && !r.esContinuidad && ev.pre.s !== 'A') obsF7.push('Asignación manual con pregrado no afín (' + (tituloPre(prof.id) || 'no registrado') + '): debe constar la decisión del Director del Departamento en el motivo registrado.');
       obsF7.push(...obsBloqueos());
