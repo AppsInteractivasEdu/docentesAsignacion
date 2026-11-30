@@ -679,9 +679,11 @@
     const todos = !S.f.prog;
     $('#asig-count').textContent = filas.length + (of ? ' grupos ofertados' : ' asignaturas') + (S.f.prog ? ' · ' + S.f.prog : '') + (S.f.comp ? ' · ' + S.f.comp : '');
     if (!filas.length) { $('#asig-table').innerHTML = '<tbody><tr><td class="empty">' + (of ? 'No hay grupos ofertados con ese programa y componente.' : 'No hay asignaturas que coincidan con los filtros.') + '</td></tr></tbody>'; $('#asig-mobile').innerHTML = '<div class="empty">Sin resultados.</div>'; return; }
-    const meta = f => esc(f.plan) + (f.semestre !== '' ? ' · Sem. ' + esc(f.semestre) : '') + ' · ' + esc(f.creditos) + ' cr. · ' + esc(f.horas) + ' h';
+    const meta = f => esc(f.plan) + (f.semestre !== '' ? ' · Sem. ' + esc(f.semestre) : '') + ' · ' +
+      (f.repartoDocentes > 1 ? esc(f.creditosAsignatura) + ' cr. repartidos · ' + esc(f.horas) + ' h por docente' : esc(f.creditos) + ' cr. · ' + esc(f.horas) + ' h');
     const man = f => f.esContinuidad ? ' <span class="tag warn" title="Seleccionado por continuidad desde 2026-II">continuidad</span>' : (f.manual === 'Sí' ? ' <span class="tag warn">manual</span>' : '');
-    const rev = f => (f.grupoTxt ? ' <span class="tag grupo" title="' + esc(f.acuerdo) + '">' + esc(f.grupoTxt) + (f.slotsTotal > 1 ? ' · ' + f.slotsTotal + ' docentes' : '') + '</span>' : '') + (f.revision ? ' <span class="tag warn" title="' + esc(f.revision) + '">revisar clasificación</span>' : '');
+    const tope = f => f.superaTope ? ' <span class="tag warn" title="Solo asignación manual por el Director de Departamento">supera tope: ' + esc(f.horas) + ' h por docente</span>' : '';
+    const rev = f => (f.grupoTxt ? ' <span class="tag grupo" title="' + esc(f.acuerdo) + '">' + esc(f.grupoTxt) + (f.slotsTotal > 1 ? ' · ' + f.slotsTotal + ' docentes' : '') + '</span>' : '') + tope(f) + (f.revision ? ' <span class="tag warn" title="' + esc(f.revision) + '">revisar clasificación</span>' : '');
     const docHtml = f => f.docenteEsHtml ? f.docente : esc(f.docente);
     const h7 = !!(S.fuentes && S.fuentes.historico7);
     const TIPO7 = { 'continuidad': ['Continuidad', 'tipo-continuidad'], 'progresión': ['Progresión PPI', 'tipo-progresion'], 'nueva': ['Nueva', 'tipo-nueva'], 'pendiente': ['Pendiente', 'tipo-pendiente'] };
@@ -694,7 +696,7 @@
         (h7 ? '<td class="small col-antecedente">' + ant(f) + '</td>' : '') +
         '<td>' + (f.docente === 'Por designar' ? '<span class="muted">Por designar</span>' : '<b>' + docHtml(f) + '</b>') + man(f) + '</td>' +
         (h7 ? '<td class="num">' + (f.f7 && f.f7.cargaTotal != null ? '<span' + (f.f7.cargaTotal > S.config.maxHoras ? ' style="color:var(--danger);font-weight:700"' : '') + '>' + f.f7.cargaTotal + ' h</span>' : '<span class="muted">—</span>') + '</td>' : '') + '<td class="num">' + (f.puntaje !== '' ? '<span class="score">' + f.puntaje + '</span>' : '<span class="muted">—</span>') + '</td><td>' + chip(f.estado) + '</td></tr>').join('') + '</tbody>';
-    $('#asig-mobile').innerHTML = filas.map(f => '<div class="mrow" data-id="' + f.id + '"><div class="l1"><div><div class="asig-name">' + esc(f.asignatura) + (f.grupoTxt ? ' <span class="tag grupo">' + esc(f.grupoTxt) + (f.slotsTotal > 1 ? ' · ' + f.slotsTotal + ' docentes' : '') + '</span>' : '') + '</div><div class="asig-meta">' + (todos ? esc(corto(f.programa)) + ' · ' : '') + meta(f) + '</div></div>' + chip(f.estado) + '</div><div class="doc">' + compTag(f.componente) + ' ' + (f.docente === 'Por designar' ? '<span class="muted">Por designar</span>' : docHtml(f)) + man(f) + '</div>' + (h7 ? '<div class="col-antecedente" style="margin-top:6px;padding:6px 8px;border-radius:7px">' + ant(f) + '</div>' : '') + '</div>').join('');
+    $('#asig-mobile').innerHTML = filas.map(f => '<div class="mrow" data-id="' + f.id + '"><div class="l1"><div><div class="asig-name">' + esc(f.asignatura) + (f.grupoTxt ? ' <span class="tag grupo">' + esc(f.grupoTxt) + (f.slotsTotal > 1 ? ' · ' + f.slotsTotal + ' docentes' : '') + '</span>' : '') + tope(f) + '</div><div class="asig-meta">' + (todos ? esc(corto(f.programa)) + ' · ' : '') + meta(f) + '</div></div>' + chip(f.estado) + '</div><div class="doc">' + compTag(f.componente) + ' ' + (f.docente === 'Por designar' ? '<span class="muted">Por designar</span>' : docHtml(f)) + man(f) + '</div>' + (h7 ? '<div class="col-antecedente" style="margin-top:6px;padding:6px 8px;border-radius:7px">' + ant(f) + '</div>' : '') + '</div>').join('');
     $$('#asig-table tr[data-id], #asig-mobile [data-id]').forEach(el => {
       el.onclick = () => abrirDetalle(el.dataset.id);
       el.onkeydown = e => { if (e.key === 'Enter') abrirDetalle(el.dataset.id); };
@@ -729,7 +731,7 @@
     const h = [];
     // Datos de la asignatura
     h.push('<div class="card"><div class="card-b"><div class="kv">' +
-      '<div><b>Código</b>' + esc(f.codigo) + '</div><div><b>Semestre</b>' + esc(c.semestre === '' ? '—' : c.semestre) + '</div><div><b>Créditos</b>' + esc(c.creditos) + '</div><div><b>Horas estimadas</b>' + esc(r.horas) + ' h</div>' +
+      '<div><b>Código</b>' + esc(f.codigo) + '</div><div><b>Semestre</b>' + esc(c.semestre === '' ? '—' : c.semestre) + '</div><div><b>Créditos</b>' + esc(c.creditos) + (c.repartoDocentes > 1 ? ' (' + esc(f.creditos) + ' por docente)' : '') + '</div><div><b>Horas estimadas</b>' + esc(r.horas) + ' h' + (c.repartoDocentes > 1 ? ' por docente' : '') + (f.superaTope ? ' <span class="tag warn">supera el tope de ' + S.config.maxHoras + ' h</span>' : '') + '</div>' +
       '<div><b>Componente en el plan</b>' + esc(c.componenteOficial) + '</div><div><b>Prerrequisitos</b>' + esc(c.prerrequisitos || '—') + '</div>' +
       '<div style="grid-column:1/-1"><b>Perfil asociado</b>' + (perfil ? esc(perfil.titulo) + ' <span class="tag' + (c.perfilMatch !== 'exacta' ? ' warn' : '') + '">' + esc(c.perfilMatch === 'exacta' ? 'denominación exacta' : c.perfilMatch === 'homologado' ? 'homologado' : 'por equivalencia') + '</span> <span class="muted small">(' + esc(perfil.archivo) + ')</span>' : '<span class="muted">Perfil no disponible</span>') + '</div>' +
       '</div></div></div>');
@@ -1020,7 +1022,9 @@
     if (S._da) return S._da;
     const porId = new Map();
     (fase7Ctx().hist || []).forEach(h => {
-      if (!h.id || S.an.asignados.has(h.id)) return;
+      // Quien tiene asignación y ficha ya sale en la lista; quien tiene asignación pero no ficha solo
+      // puede mostrarse desde aquí.
+      if (!h.id || (S.an.asignados.has(h.id) && profPorId().has(h.id))) return;
       if (!porId.has(h.id)) porId.set(h.id, { id: h.id, nombre: h.nombre, refs: [] });
       const e = porId.get(h.id);
       if (!e.nombre && h.nombre) e.nombre = h.nombre;
@@ -1032,6 +1036,7 @@
       const base = real || { id: e.id, nombre: e.nombre || e.id, titulos: [], unidades: [], estadoBDC: 'Sin ficha en la base de profesores', exp: null };
       const p = Object.assign({}, base);
       p._anteced2026 = e.refs;
+      p._sinFichaAsignado = S.an.asignados.has(e.id);
       return p;
     }).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
     return S._da;
@@ -1047,14 +1052,16 @@
     const PAG = 50, pages = Math.max(1, Math.ceil(lista.length / PAG));
     S.docPage = Math.min(S.docPage, pages - 1);
     const vis = lista.slice(S.docPage * PAG, S.docPage * PAG + PAG);
-    $('#doc-count').textContent = lista.length.toLocaleString('es-CO') + ' profesores' + (antecedentes.length ? ' · ' + antecedentes.length.toLocaleString('es-CO') + ' antecedentes 2026-II sin propuesta 2027-I' : '');
+    const sinPropuesta = antecedentes.filter(p => !p._sinFichaAsignado).length;
+    $('#doc-count').textContent = lista.length.toLocaleString('es-CO') + ' profesores' + (sinPropuesta ? ' · ' + sinPropuesta.toLocaleString('es-CO') + ' antecedentes 2026-II sin propuesta 2027-I' : '');
     $('#doc-table').innerHTML = '<thead><tr><th>Profesor</th><th>Mayor nivel / pregrado</th><th class="num">Docencia (años)</th><th>Estado BDC</th><th>Carga</th><th>Asignaturas</th></tr></thead><tbody>' +
       (vis.length ? vis.map(p => {
         const h = S.an.carga.get(p.id) || 0;
         const cs = (S.an.asignados.get(p.id) || []).map(id => cursoPorId().get(id));
         const top = ['Doctorado', 'Maestría', 'Especialización'].map(n => p.titulos.find(t => t.nivel === n)).find(Boolean);
         const pre = p.titulos.find(t => t.nivel === 'Profesional');
-        const nombreCell = '<b>' + esc(p.nombre) + '</b>' + (p._anteced2026 ? ' <span class="tag warn" title="Docente de la asignación 2026-II sin propuesta de asignación 2027-I">Antecedente 2026-II</span>' : '');
+        const nombreCell = '<b>' + esc(p.nombre) + '</b>' + (p._sinFichaAsignado ? ' <span class="tag warn" title="Tiene asignación 2027-I pero no figura en la base de formación y experiencia">Sin ficha en la base</span>'
+          : p._anteced2026 ? ' <span class="tag warn" title="Docente de la asignación 2026-II sin propuesta de asignación 2027-I">Antecedente 2026-II</span>' : '');
         const asigCell = cs.length ? cs.map(c => esc(c.asignatura) + ' <span class="muted">(' + esc(corto(c.programa)) + ')</span>').join('<br>')
           : (p._anteced2026 ? '<span class="muted">2026-II: ' + p._anteced2026.map(esc).join('<br>2026-II: ') + '</span>' : '<span class="muted">—</span>');
         return '<tr class="click" data-p="' + esc(p.id) + '"><td>' + nombreCell + '</td><td class="small">' + (top ? esc(top.nivel + ': ' + top.titulo) + '<br>' : '') + '<span class="muted">' + esc(pre ? pre.titulo : '—') + '</span></td><td class="num">' + (p.exp ? p.exp.docenciaTotal.toFixed(1) : '—') +
@@ -1070,7 +1077,9 @@
     const antecedente = docentesAntecedentes().find(x => x.id === id);
     if (!p) {
       // Sin ficha en la base de formación/experiencia: solo se conoce lo que trae el histórico 2026-II.
+      const asig = (S.an.asignados.get(id) || []).map(cid => cursoPorId().get(cid));
       const h = '<div class="notice info">No figura en la base de formación académica ni de experiencia cargada; estos son los únicos datos disponibles, tomados de «Asignación Docente 2026-2».</div>' +
+        (asig.length ? '<div style="margin-top:10px"><b>Asignaturas asignadas (' + (S.an.carga.get(id) || 0) + ' h)</b><ul class="obs">' + asig.map(c => '<li>' + esc(c.asignatura) + ' · ' + esc(corto(c.programa)) + '</li>').join('') + '</ul></div>' : '') +
         '<div style="margin-top:10px"><b>Asignatura(s) en 2026-II</b><ul class="obs">' + (antecedente ? antecedente._anteced2026.map(r => '<li>' + esc(r) + '</li>').join('') : '<li class="muted">Sin datos</li>') + '</ul></div>';
       modal({ titulo: (antecedente && antecedente.nombre) || id, html: h, ok: 'Cerrar', sinCancelar: true });
       return;

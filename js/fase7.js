@@ -65,7 +65,7 @@
     S.an.asignados.forEach((ids, did) => {
       const f = S.an.resultados.get(ids[0]).f7;
       const tot = f && f.cargaTotal != null ? f.cargaTotal : (S.an.carga.get(did) || 0);
-      if (tot > S.config.maxHoras) out.push({ id: did, tot });
+      if (tot > S.config.maxHoras) out.push({ id: did, tot, nombre: S.an.resultados.get(ids[0]).docenteNombre });
     });
     return out;
   }
@@ -88,7 +88,7 @@
     const S = B.S, esc = B.esc, cont = q('#qa-fase7'), al = [];
     if (!F7.activo) { cont.innerHTML = '<p class="muted small">Cargue el archivo «Asignación Docente 2026-2» para activar los controles de la Fase 7.</p>'; return; }
     if (!(S.fuentes.cargaInst7)) al.push(['warn', '<b>Carga institucional 2027-I no cargada.</b> El tope de ' + S.config.maxHoras + ' horas corresponde a la carga total del profesor en toda la Universidad; mientras no se cargue la carga comprometida en otras unidades, cada propuesta queda con la observación «Pendiente de validación».']);
-    docentesSobrecarga().forEach(d => { const p = S.ds.profesores.find(p => p.id === d.id); al.push(['err', '<b>' + esc(p ? p.nombre : d.id) + '</b> supera el máximo de ' + S.config.maxHoras + ' h de carga total (' + d.tot + ' h proyectadas).']); });
+    docentesSobrecarga().forEach(d => { const p = S.ds.profesores.find(p => p.id === d.id); al.push(['err', '<b>' + esc(p ? p.nombre : d.nombre || d.id) + '</b> supera el máximo de ' + S.config.maxHoras + ' h de carga total (' + d.tot + ' h proyectadas).']); });
     const dir = S.filas.filter(f => f.estado === E.EST.DIR).length, doc = S.filas.filter(f => f.estado === E.EST.VALDOC).length;
     if (dir) al.push(['warn', '<b>' + dir + '</b> asignaturas sin docente con pregrado afín: hay candidatos con posgrado afín que debe revisar manualmente el Director.']);
     if (doc) al.push(['warn', '<b>' + doc + '</b> asignaturas con pregrado no verificable (pendiente de validación documental).']);

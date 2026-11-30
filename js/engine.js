@@ -1073,7 +1073,9 @@
 
     const carga = new Map(); // docenteId -> horas
     const asignados = new Map(); // docenteId -> [cursoId]
-    const horasDe = c => c.horas != null && c.horas !== '' ? Number(c.horas) : Math.round((c.creditos || 0) * cfg.horasPorCredito * 10) / 10;
+    // repartoDocentes > 1 (práctica final con varios docentes, ver construirOferta): cada uno carga
+    // solo su parte de los créditos.
+    const horasDe = c => c.horas != null && c.horas !== '' ? Number(c.horas) : Math.round((c.creditos || 0) / (c.repartoDocentes || 1) * cfg.horasPorCredito * 10) / 10;
     const add = (d, c) => { carga.set(d, (carga.get(d) || 0) + horasDe(c)); if (!asignados.has(d)) asignados.set(d, []); asignados.get(d).push(c.id); };
     // Grupos de una misma asignatura ofertada (Asignación 2027-I): comparten `ofertaId`. Se prefiere
     // proponer docentes distintos en cada grupo; el mismo docente solo se repite si no hay otro
@@ -1100,7 +1102,8 @@
         r.manual = true; r.esContinuidad = true; r.docenteId = o.docenteId;
         r.docenteNombre = o.docenteNombre || o.docenteId; r.motivoManual = o.motivo || '';
         if (o.aprobado) r.aprobado = true;
-        // No consumimos carga porque el docente no está en profPorId
+        // Aunque no tenga ficha, sus horas cuentan para el tope igual que las de cualquier docente.
+        add(o.docenteId, c);
       } else if (o.docenteId && !profPorId.has(o.docenteId)) {
         r.avisoManual = 'El docente asignado manualmente (' + (o.docenteNombre || o.docenteId) + ') ya no figura en la base de profesores cargada; se recalculó la propuesta.';
       } else if (o.docenteId) {
@@ -1182,7 +1185,16 @@
       if (pasada === 1) r.f7 = { bloqueos: [], dir: [], doc: [] };
       else if (r.docenteId) return;
       const f = r.f7;
-      if (h > cfg.maxHoras) { r.excedeTope = true; return; }
+      if (h > cfg.maxHoras) {
+        r.excedeTope = true;
+        // Práctica final repartida que aun así supera el tope: no se propone sola, pero quien venía en
+        // el nivel anterior queda a la vista para que el Director lo seleccione a mano.
+        if (pasada === 1 && c.repartoDocentes > 1) preferidos(c).forEach(o => {
+          const prof = profPorId.get(o.id);
+          f.bloqueos.push({ id: o.id, nombre: prof ? prof.nombre : o.h.nombre, t: o.t, motivo: 'superaría el límite máximo de ' + horasMax + ' horas de carga académica total en la Universidad del Magdalena (' + (cargaTot(o.id) + h) + ' h proyectadas)' });
+        });
+        return;
+      }
       const ppi = esPPIReal(c);
       const cabe = x => cargaTot(x.id) + h <= cfg.maxHoras;
       let elegible = null;
@@ -1274,6 +1286,8 @@
       const perfil = c.perfilId ? perfilPorId.get(c.perfilId) : null;
       const info = c.perfilId ? evalPorPerfil.get(c.perfilId) : null;
       if (r.avisoManual) r.observaciones.push(r.avisoManual);
+      if (c.repartoDocentes > 1) r.observaciones.push('Los ' + c.creditos + ' créditos de la práctica se reparten por partes iguales entre ' + c.repartoDocentes + ' docentes: ' + r.horas + ' h para cada uno.' +
+        (r.horas > cfg.maxHoras ? ' SUPERA EL TOPE de ' + cfg.maxHoras + ' h por docente: no se propone automáticamente; solo puede asignarse manualmente por decisión del Director de Departamento.' : ''));
       if (c.revisionClasificacion) r.observaciones.push(c.revisionClasificacion);
       if (c.perfilNota) r.observaciones.push(c.perfilNota);
       if (perfil && perfil.alertas.length) r.observaciones.push('Alerta del perfil: ' + perfil.alertas.join(' '));
@@ -1369,7 +1383,8 @@
       if (!prof) {
         r.estado = EST.PEND;
         if (f.bloqueos.length) r.observaciones.unshift(...obsBloqueos());
-        if (r.excedeTope) r.observaciones.unshift('La carga estimada de la asignatura (' + r.horas + ' h) supera el tope de ' + cfg.maxHoras + ' h por docente; requiere distribución por grupos o definición de horas de acompañamiento. Profesores idóneos identificados: ' + (r.nIdoneos || 0) + '.');
+        if (r.excedeTope && c.repartoDocentes > 1) r.observaciones.unshift('La parte de cada docente (' + r.horas + ' h) supera el tope de ' + cfg.maxHoras + ' h; el Director de Departamento puede asignarla manualmente. Profesores idóneos identificados: ' + (r.nIdoneos || 0) + '.');
+        else if (r.excedeTope) r.observaciones.unshift('La carga estimada de la asignatura (' + r.horas + ' h) supera el tope de ' + cfg.maxHoras + ' h por docente; requiere distribución por grupos o definición de horas de acompañamiento. Profesores idóneos identificados: ' + (r.nIdoneos || 0) + '.');
         else if (r.nCandidatos > 0) r.observaciones.unshift('No se propone la asignación porque el profesor superaría el límite máximo de ' + horasMax + ' horas de carga académica total en la Universidad del Magdalena: los ' + r.nCandidatos + ' profesores con correspondencia verificable ya alcanzaron el tope de ' + cfg.maxHoras + ' h.');
         else {
           const k = info.conteo;
@@ -1434,7 +1449,11 @@
         observaciones: r.observaciones.join('\n'),
         plan: c.plan,
         semestre: c.semestre,
-        creditos: c.creditos,
+        // Cada fila es de un docente: si la práctica se repartió, muestra solo sus créditos.
+        creditos: c.repartoDocentes > 1 ? Math.round(c.creditos / c.repartoDocentes * 10) / 10 : c.creditos,
+        creditosAsignatura: c.creditos,
+        repartoDocentes: c.repartoDocentes || 1,
+        superaTope: c.repartoDocentes > 1 && r.horas > analisis.config.maxHoras,
         horas: r.horas,
         componenteOficial: c.componenteOficial,
         perfilAsociado: perfil ? perfil.titulo + (c.perfilMatch === 'equivalente' ? ' (equivalencia)' : '') : '',
@@ -1647,6 +1666,9 @@
           c.slotNombre = slots ? (slots[s - 1].nombre || ('Docente ' + s)) : '';
           c.estudiantesGrupo = estudiantesGrupo;
           c.estudiantesSlot = slots ? (slots[s - 1].estudiantes != null ? Number(slots[s - 1].estudiantes) : null) : estudiantesGrupo;
+          // Práctica final (PPI VI / Práctica Profesional) con docentes distintos: los créditos se
+          // reparten entre ellos. En las demás asignaturas cada docente sigue cargando la totalidad.
+          c.repartoDocentes = numSlots > 1 && nivelPPI(c.asignatura) === 6 ? numSlots : 1;
           cursos.push(c);
         }
       }
