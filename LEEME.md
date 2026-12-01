@@ -27,6 +27,8 @@ Lee de la carpeta indicada: `*plan*.xlsx` (plan de estudios), el archivo de form
 
 **Los perfiles docentes por asignatura (pregrado, posgrado, experiencia, competencias, idoneidad) ya NO se leen de los `.docx` "Perfil docente *.docx".** Se leen en vivo desde `perfilesPublicos`, una colección pública de solo lectura en el Firestore del aplicativo [perfiles-docentes](https://appsinteractivasedu.github.io/PerfilesdeProgramas/) (ver `scripts/perfiles_firebase.js`). Así siempre se usa el último texto aprobado por el Director de Departamento en ese aplicativo, sin pasos manuales ni archivos Word que mantener sincronizados. Requiere conexión a internet al generar; no necesita credenciales (la colección es de lectura pública).
 
+**Asignaturas de otros componentes que el Departamento sí asigna:** Didáctica de la Lengua Materna (Lic. en Educación Infantil) figura en el plan como «Saberes Específicos y Disciplinares» y se trata como Didáctica de las Disciplinas (`EXCEPCIONES_COMPONENTE` en `js/engine.js`).
+
 ## Archivos nuevos o modificados en la Fase 7
 | Archivo | Cambio |
 |---|---|

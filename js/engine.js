@@ -190,6 +190,16 @@
     return null;
   }
 
+  // Asignaturas que el Departamento sí asigna aunque el plan las ubique en otro componente (p. ej.
+  // «Saberes Específicos y Disciplinares»). Misma lista que EXCEPCIONES_DPD del aplicativo de Perfiles.
+  const EXCEPCIONES_COMPONENTE = [
+    { programa: 'Licenciatura en Educación Infantil', asignatura: 'Didáctica de la Lengua Materna', componente: COMP.DID },
+  ];
+  function clasificarExcepcion(programa, asignatura) {
+    const e = EXCEPCIONES_COMPONENTE.find(x => norm(x.programa) === norm(programa) && norm(x.asignatura) === norm(asignatura));
+    return e ? { componente: e.componente, revision: '' } : null;
+  }
+
   /**
    * Normaliza las filas de un plan de estudios.
    * rows: arreglo de objetos (encabezado → valor) leídos de Excel.
@@ -232,7 +242,7 @@
     planes.forEach(p => {
       p.rows.forEach((r, i) => {
         const programa = canonPrograma(r.programa, conocidos);
-        const cl = clasificar(r.asignatura, r.componente);
+        const cl = clasificar(r.asignatura, r.componente) || clasificarExcepcion(programa, r.asignatura);
         if (!cl) { excluidas.push({ plan: p.plan, programa, asignatura: r.asignatura, componente: r.componente }); return; }
         const id = hash(p.plan + '|' + norm(programa) + '|' + norm(r.asignatura));
         if (vistos.has(id)) { duplicados.push({ plan: p.plan, programa, asignatura: r.asignatura, fila: i + 2 }); return; }
