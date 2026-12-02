@@ -1,24 +1,24 @@
 {
- "fecha": "2026-11-23T02:55:59.334Z",
+ "fecha": "2026-12-02T22:48:15.535Z",
  "stats": {
   "programas": 11,
-  "total": 356,
+  "total": 357,
   "porComp": {
    "Pedagógico": 150,
-   "Didáctica de las Disciplinas": 78,
+   "Didáctica de las Disciplinas": 79,
    "Práctica Pedagógica Investigativa": 128
   },
   "porEstado": {
-   "Asignación propuesta": 285,
+   "Asignación propuesta": 280,
    "Asignación aprobada": 0,
-   "Pendiente por designar": 21,
+   "Pendiente por designar": 27,
    "Perfil no disponible": 18,
    "Pendiente de validación": 26,
    "Pendiente de validación documental": 0,
    "Pendiente de autorización del Director": 6
   },
-  "conDocente": 311,
-  "pendientes": 21,
+  "conDocente": 306,
+  "pendientes": 27,
   "sinPerfil": 18,
   "pctAprobadas": 0,
   "porPrograma": [
@@ -69,18 +69,18 @@
    },
    {
     "programa": "Licenciatura en Educación Infantil",
-    "total": 28,
+    "total": 29,
     "Pedagógico": 12,
-    "Didáctica de las Disciplinas": 4,
+    "Didáctica de las Disciplinas": 5,
     "Práctica Pedagógica Investigativa": 12,
-    "Asignación propuesta": 19,
+    "Asignación propuesta": 20,
     "Asignación aprobada": 0,
     "Pendiente por designar": 3,
     "Perfil no disponible": 1,
     "Pendiente de validación": 5,
     "Pendiente de validación documental": 0,
     "Pendiente de autorización del Director": 0,
-    "conDocente": 24
+    "conDocente": 25
    },
    {
     "programa": "Licenciatura en Etnoeducación",
@@ -118,14 +118,14 @@
     "Pedagógico": 16,
     "Didáctica de las Disciplinas": 10,
     "Práctica Pedagógica Investigativa": 12,
-    "Asignación propuesta": 34,
+    "Asignación propuesta": 28,
     "Asignación aprobada": 0,
-    "Pendiente por designar": 2,
+    "Pendiente por designar": 8,
     "Perfil no disponible": 2,
     "Pendiente de validación": 0,
     "Pendiente de validación documental": 0,
     "Pendiente de autorización del Director": 0,
-    "conDocente": 34
+    "conDocente": 28
    },
    {
     "programa": "Licenciatura en Literatura y Lengua Castellana (Distancia)",
@@ -188,13 +188,13 @@
     "conDocente": 26
    }
   ],
-  "docentes": 147
+  "docentes": 143
  },
  "qa": [
   {
    "nombre": "Todas las asignaturas provienen de los planes de estudio suministrados",
    "estado": "Cumple",
-   "detalle": "356 asignaturas extraídas de 2 archivo(s) de plan."
+   "detalle": "357 asignaturas extraídas de 2 archivo(s) de plan."
   },
   {
    "nombre": "Cada asignatura está asociada al programa académico de su plan",
@@ -229,7 +229,7 @@
   {
    "nombre": "Ningún docente supera el tope de 8 h",
    "estado": "Cumple",
-   "detalle": "147 docentes con carga asignada."
+   "detalle": "143 docentes con carga asignada."
   },
   {
    "nombre": "No hay asignaturas duplicadas en los planes",
@@ -264,7 +264,7 @@
   {
    "nombre": "Documentos de perfiles completos",
    "estado": "Revisar",
-   "detalle": "3 perfiles con secciones faltantes o inconsistentes: Artes – Saberes Interculturales e Inteligencia Artificial para la Enseñanza (Plan de Transición); Artes – Historia de la Educación y la Pedagogía; Lenguas Extranjeras con Énfasis en Inglés – Modelos Educativos Flexibles, Interculturales e Inclusivos (Plan de Transición)"
+   "detalle": "2 perfiles con secciones faltantes o inconsistentes: Artes – Saberes Interculturales e Inteligencia Artificial para la Enseñanza (Plan de Transición); Lenguas Extranjeras con Énfasis en Inglés – Modelos Educativos Flexibles, Interculturales e Inclusivos (Plan de Transición)"
   }
  ],
  "archivos": [
@@ -291,9 +291,9 @@
    "nombre": "perfilesPublicos:artes",
    "detalle": "Licenciatura en Artes · 22 perfiles (Firestore: perfilesPublicos)",
    "filas": 22,
-   "tamano": 99807,
-   "cargado": "2026-11-23T02:55:59.334Z",
-   "huella": "bc670be5e11a1cfe"
+   "tamano": 99949,
+   "cargado": "2026-12-02T22:48:15.535Z",
+   "huella": "272fe56d90bcfbe6"
   },
   {
    "tipo": "Perfiles docentes",
@@ -301,7 +301,7 @@
    "detalle": "Licenciatura en Ciencias Naturales y Educación Ambiental · 22 perfiles (Firestore: perfilesPublicos)",
    "filas": 22,
    "tamano": 106848,
-   "cargado": "2026-11-23T02:55:59.334Z",
+   "cargado": "2026-12-02T22:48:15.535Z",
    "huella": "db5bbda8db422e19"
   },
   {
@@ -310,17 +310,17 @@
    "detalle": "Licenciatura en Educación Campesina y Rural · 32 perfiles (Firestore: perfilesPublicos)",
    "filas": 32,
    "tamano": 101994,
-   "cargado": "2026-11-23T02:55:59.334Z",
+   "cargado": "2026-12-02T22:48:15.535Z",
    "huella": "d5e8e1b41c0c7409"
   },
   {
    "tipo": "Perfiles docentes",
    "nombre": "perfilesPublicos:educacion-infantil",
-   "detalle": "Licenciatura en Educación Infantil · 20 perfiles (Firestore: perfilesPublicos)",
-   "filas": 20,
-   "tamano": 104379,
-   "cargado": "2026-11-23T02:55:59.334Z",
-   "huella": "07c988b19db505e5"
+   "detalle": "Licenciatura en Educación Infantil · 21 perfiles (Firestore: perfilesPublicos)",
+   "filas": 21,
+   "tamano": 107989,
+   "cargado": "2026-12-02T22:48:15.535Z",
+   "huella": "46cf5e7a6cdc80d5"
   },
   {
    "tipo": "Perfiles docentes",
@@ -328,7 +328,7 @@
    "detalle": "Licenciatura en Etnoeducación · 24 perfiles (Firestore: perfilesPublicos)",
    "filas": 24,
    "tamano": 105155,
-   "cargado": "2026-11-23T02:55:59.334Z",
+   "cargado": "2026-12-02T22:48:15.535Z",
    "huella": "777b998a180440a8"
   },
   {
@@ -337,7 +337,7 @@
    "detalle": "Licenciatura en Lenguas Extranjeras con Énfasis en Inglés · 28 perfiles (Firestore: perfilesPublicos)",
    "filas": 28,
    "tamano": 107020,
-   "cargado": "2026-11-23T02:55:59.334Z",
+   "cargado": "2026-12-02T22:48:15.535Z",
    "huella": "48c5d842608dc02c"
   },
   {
@@ -346,7 +346,7 @@
    "detalle": "Licenciatura en Literatura y Lengua Castellana · 26 perfiles (Firestore: perfilesPublicos)",
    "filas": 26,
    "tamano": 87423,
-   "cargado": "2026-11-23T02:55:59.334Z",
+   "cargado": "2026-12-02T22:48:15.535Z",
    "huella": "7d84282033d31f78"
   },
   {
@@ -355,7 +355,7 @@
    "detalle": "Licenciatura en Matemáticas · 27 perfiles (Firestore: perfilesPublicos)",
    "filas": 27,
    "tamano": 85891,
-   "cargado": "2026-11-23T02:55:59.334Z",
+   "cargado": "2026-12-02T22:48:15.535Z",
    "huella": "48193fe930ad55e3"
   },
   {
@@ -364,7 +364,7 @@
    "detalle": "Licenciatura en Química · 23 perfiles (Firestore: perfilesPublicos)",
    "filas": 23,
    "tamano": 75815,
-   "cargado": "2026-11-23T02:55:59.334Z",
+   "cargado": "2026-12-02T22:48:15.535Z",
    "huella": "21bf569b660e9991"
   },
   {
@@ -373,26 +373,26 @@
    "detalle": "Licenciatura en Tecnología · 19 perfiles (Firestore: perfilesPublicos)",
    "filas": 19,
    "tamano": 67996,
-   "cargado": "2026-11-23T02:55:59.334Z",
+   "cargado": "2026-12-02T22:48:15.535Z",
    "huella": "94c36085e75d9350"
   },
   {
    "tipo": "Profesores – experiencia (BDC)",
-   "nombre": "BDC ACTUALIZADA NOV 19.xlsx",
-   "detalle": "hoja \"Report\" · 66951 registros · 2991 personas",
-   "filas": 66951,
-   "tamano": 5025856,
-   "cargado": "2026-11-23T02:55:59.334Z",
-   "huella": "289bc4dbcd5d64e8"
+   "nombre": "GENERAL DETALLE EXPERIENCIA 02_dic_2026.xlsx",
+   "detalle": "hoja \"Report\" · 69864 registros · 3049 personas",
+   "filas": 69864,
+   "tamano": 4346726,
+   "cargado": "2026-12-02T22:48:15.535Z",
+   "huella": "011d40bb2dfd4ced"
   },
   {
    "tipo": "Profesores – formación académica",
-   "nombre": "FORMACION ACADEMICA.xlsx",
-   "detalle": "hoja \"Report\" · 9159 títulos · 2995 personas",
-   "filas": 2995,
-   "tamano": 1451379,
-   "cargado": "2026-11-23T02:55:59.334Z",
-   "huella": "354c29172cc8e02b"
+   "nombre": "FORMACI_N ACAD_MICA 02_dic_2026.xlsx",
+   "detalle": "hoja \"Report\" · 9345 títulos · 3053 personas",
+   "filas": 3053,
+   "tamano": 1482068,
+   "cargado": "2026-12-02T22:48:15.535Z",
+   "huella": "6838891820ce2f06"
   }
  ]
 }
