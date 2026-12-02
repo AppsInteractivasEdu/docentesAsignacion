@@ -1307,14 +1307,45 @@
     }));
 
     // 3) estados, alternativas y justificaciones
-    // Diversidad de sugerencias: sin esto, el docente con mayor puntaje para un perfil aparece como
-    // alternativa en todas las asignaturas afines, concentrando las sugerencias en pocos nombres aunque
-    // la base tenga cientos de profesores idóneos. Se parte de la carga real (asignaciones ya resueltas)
-    // y se penaliza levemente, por puntaje, a quien ya fue sugerido muchas veces — nunca se excluye a un
-    // candidato claramente mejor, solo se desempata a favor de variar cuando el mérito es similar.
+    // Variedad de sugerencias. Sin ella, el docente con mayor puntaje para un perfil aparece como sugerido
+    // en casi todas las asignaturas afines (llegó a 112 de 357). Reglas, de mayor a menor prioridad:
+    //  1) siempre primero el nivel de cumplimiento (tier): quien cumple más va antes;
+    //  2) dentro de un nivel solo compiten los candidatos a menos de DIVERSIDAD_MARGEN puntos del mejor,
+    //     de modo que el mérito sigue mandando y nadie claramente peor desplaza a uno mejor;
+    //  3) entre ellos se prefiere a quien menos veces se ha sugerido (DIVERSIDAD_PESO puntos de castigo
+    //     por cada aparición, sin tope; parte de las asignaciones ya resueltas);
+    //  4) las asignaturas con menos candidatos idóneos eligen primero, para que no se queden sin sus
+    //     mejores opciones.
+    // Solo afecta a las listas de sugeridos; el docente propuesto lo decide el paso anterior.
     const sugeridoCount = new Map();
     asignados.forEach((cursosDe, id) => sugeridoCount.set(id, cursosDe.length));
-    const DIVERSIDAD_PESO = 5, DIVERSIDAD_TOPE = 8;
+    const DIVERSIDAD_PESO = 4, DIVERSIDAD_MARGEN = 20;
+    const mapAlt = x => ({ id: x.id, nombre: profPorId.get(x.id).nombre, score: x.ev.score, tier: x.ev.tier, carga: carga.get(x.id) || 0, pregrado: tituloPre(x.id) });
+    const elegirAlternativas = lista => {
+      const elegidos = [];
+      for (const tier of [3, 2, 1]) {
+        const grupo = lista.filter(x => x.ev.tier === tier);
+        if (!grupo.length) continue;
+        const mejor = Math.max(...grupo.map(x => x.ev.score));
+        const rango = x => x.ev.score - DIVERSIDAD_PESO * (sugeridoCount.get(x.id) || 0);
+        const dentro = grupo.filter(x => x.ev.score >= mejor - DIVERSIDAD_MARGEN).sort((a, b) => rango(b) - rango(a) || b.ev.score - a.ev.score);
+        const fuera = grupo.filter(x => x.ev.score < mejor - DIVERSIDAD_MARGEN).sort((a, b) => b.ev.score - a.ev.score);
+        elegidos.push(...dentro, ...fuera);
+        if (elegidos.length >= cfg.maxAlternativas) break;
+      }
+      // Se muestran en orden de pertinencia (nivel y puntaje), no en el orden en que se eligieron.
+      const sel = elegidos.slice(0, cfg.maxAlternativas).sort((a, b) => b.ev.tier - a.ev.tier || b.ev.score - a.ev.score).map(mapAlt);
+      sel.forEach(x => sugeridoCount.set(x.id, (sugeridoCount.get(x.id) || 0) + 1));
+      return sel;
+    };
+    const infoDe = c => c.perfilId ? evalPorPerfil.get(c.perfilId) : null;
+    ds.cursos.map((c, i) => ({ c, i, n: infoDe(c) ? infoDe(c).lista.filter(x => x.ev.tier === 3 && preAfin(x)).length : Infinity }))
+      .filter(x => infoDe(x.c)).sort((a, b) => a.n - b.n || a.i - b.i)
+      .forEach(({ c }) => {
+        const r = res.get(c.id), otros = infoDe(c).lista.filter(x => x.id !== r.docenteId);
+        r.alternativas = elegirAlternativas(otros.filter(preAfin));
+        r.revisionDirector = elegirAlternativas(otros.filter(x => !preAfin(x) && x.ev.pre.s !== 'I' && posAfin(x)));
+      });
     ds.cursos.forEach(c => {
       const r = res.get(c.id);
       const perfil = c.perfilId ? perfilPorId.get(c.perfilId) : null;
@@ -1326,20 +1357,6 @@
       if (c.perfilNota) r.observaciones.push(c.perfilNota);
       if (perfil && perfil.alertas.length) r.observaciones.push('Alerta del perfil: ' + perfil.alertas.join(' '));
       if (info) {
-        const otros = info.lista.filter(x => x.id !== r.docenteId);
-        const mapAlt = x => ({ id: x.id, nombre: profPorId.get(x.id).nombre, score: x.ev.score, tier: x.ev.tier, carga: carga.get(x.id) || 0, pregrado: tituloPre(x.id) });
-        const porDiversidad = (a, b) => {
-          const pa = a.ev.score - DIVERSIDAD_PESO * Math.min(sugeridoCount.get(a.id) || 0, DIVERSIDAD_TOPE);
-          const pb = b.ev.score - DIVERSIDAD_PESO * Math.min(sugeridoCount.get(b.id) || 0, DIVERSIDAD_TOPE);
-          return b.ev.tier - a.ev.tier || pb - pa || b.ev.score - a.ev.score;
-        };
-        const elegirAlternativas = lista => {
-          const sel = lista.slice().sort(porDiversidad).slice(0, cfg.maxAlternativas).map(mapAlt);
-          sel.forEach(x => sugeridoCount.set(x.id, (sugeridoCount.get(x.id) || 0) + 1));
-          return sel;
-        };
-        r.alternativas = elegirAlternativas(otros.filter(preAfin));
-        r.revisionDirector = elegirAlternativas(otros.filter(x => !preAfin(x) && x.ev.pre.s !== 'I' && posAfin(x)));
         r.conteo = info.conteo;
         r.nIdoneos = info.lista.filter(x => x.ev.tier === 3 && preAfin(x)).length;
         r.nCandidatos = info.lista.filter(preAfin).length;
