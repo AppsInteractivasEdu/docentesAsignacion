@@ -286,8 +286,7 @@ main { max-width: 1880px; margin: 0 auto; padding: 24px 24px 48px; }
 }
 .card > details.sec:not([open]) summary { border-bottom: none; }
 .card > details.sec summary::-webkit-details-marker { display: none; }
-.card > details.sec summary::before { content: 'â–¸'; color: var(--muted); font-size: 11px; transition: transform var(--trans); }
-.card > details.sec[open] summary::before { transform: rotate(90deg); }
+/* El icono de los desplegables (chevron) se define al final de este archivo. */
 .grid { display: grid; gap: 18px; }
 .g2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -886,7 +885,9 @@ select.inp { cursor: pointer; }
   font-size: 12px; color: var(--muted); line-height: 1.5; margin-top: 4px;
 }
 .auth-security-notice::before {
-  content: 'ðŸ”’'; font-size: 14px; flex-shrink: 0; margin-top: 1px;
+  content: ''; width: 15px; height: 15px; flex: 0 0 15px; margin-top: 1px; background-color: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='11' width='16' height='10' rx='2'/%3E%3Cpath d='M8 11V7a4 4 0 0 1 8 0v4'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='11' width='16' height='10' rx='2'/%3E%3Cpath d='M8 11V7a4 4 0 0 1 8 0v4'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 .auth-page-footer {
   position: absolute; bottom: 0; left: 0; right: 0;
@@ -987,3 +988,55 @@ select.inp { cursor: pointer; }
 .slot-head .small { font-size: 14px; }
 .slot-wrap { border-left: 3px solid var(--slot-c); border-radius: 0 var(--radius) var(--radius) 0; padding-left: 12px; margin-left: 1px; }
 .slot-wrap .card { margin-bottom: 10px; }
+
+/* ------------------------------------------------------------------
+   Desplegables (details), ventanas emergentes e iconos
+   ------------------------------------------------------------------ */
+:root { --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231a3461' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6l6 6-6 6'/%3E%3C/svg%3E"); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237ba8f0' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6l6 6-6 6'/%3E%3C/svg%3E"); }
+}
+:root[data-theme="dark"] { --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237ba8f0' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6l6 6-6 6'/%3E%3C/svg%3E"); }
+
+details.sec > summary, details.oferta-det > summary {
+  list-style: none; cursor: pointer; display: flex; align-items: center; gap: 10px;
+  font-weight: 700; color: var(--text); user-select: none;
+}
+details.oferta-det > summary { color: var(--primary); }
+details.sec > summary h3 { font-weight: 700; }
+details.sec > summary::-webkit-details-marker, details.oferta-det > summary::-webkit-details-marker { display: none; }
+details.sec > summary::before, details.oferta-det > summary::before {
+  content: ''; flex: 0 0 24px; width: 24px; height: 24px; border-radius: 8px;
+  background: var(--primary-soft) var(--chev) center / 14px 14px no-repeat;
+  transition: transform .28s cubic-bezier(.4, 0, .2, 1), background-color .2s ease;
+}
+details.sec > summary:hover::before, details.oferta-det > summary:hover::before { background-color: var(--surface-3); }
+details.sec[open]:not(.cerrando) > summary::before, details.oferta-det[open]:not(.cerrando) > summary::before { transform: rotate(90deg); }
+details.sec > summary:focus-visible, details.oferta-det > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; border-radius: 6px; }
+
+/* Secciones dentro de una tarjeta (p. ej. «Perfil requerido por la asignatura») */
+.card-b > details.sec { border-bottom: 1px solid var(--border); }
+.card-b > details.sec:last-child { border-bottom: 0; }
+.card-b > details.sec > summary { padding: 11px 2px; }
+.card-b > details.sec > p { margin: 0 0 14px 34px; padding-right: 8px; color: var(--text-2); line-height: 1.55; }
+.card-b > details.sec > ul.obs { margin: 0 0 14px 34px; padding-left: 18px; }
+
+@media (prefers-reduced-motion: reduce) {
+  details.sec > summary::before, details.oferta-det > summary::before { transition: none; }
+}
+
+/* Ventanas emergentes: nunca más altas que la pantalla; el contenido se desplaza y el pie queda a la vista */
+body.con-modal { overflow: hidden; }
+.modal { display: flex; flex-direction: column; max-height: calc(100vh - 40px); }
+.modal.modal-ancho { max-width: 900px; }
+.modal-h { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex: 0 0 auto; }
+.modal-b { overflow-y: auto; min-height: 0; flex: 1 1 auto; overscroll-behavior: contain; }
+.modal-b > * { flex-shrink: 0; }
+.modal-f { flex: 0 0 auto; }
+.modal-x {
+  flex: 0 0 34px; width: 34px; height: 34px; border: 0; border-radius: 50%; padding: 0;
+  background: transparent; color: var(--muted); cursor: pointer; display: grid; place-items: center;
+  transition: background .2s ease, color .2s ease;
+}
+.modal-x:hover { background: var(--surface-3); color: var(--text); }
+.modal-x svg { width: 18px; height: 18px; }

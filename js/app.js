@@ -173,12 +173,21 @@
     return new Promise(resolve => {
       const bg = document.createElement('div');
       bg.className = 'modal-bg';
-      bg.innerHTML = '<div class="modal" role="dialog" aria-modal="true"><div class="modal-h">' + esc(opts.titulo) + '</div><div class="modal-b">' + (opts.html || '') +
+      bg.innerHTML = '<div class="modal' + (opts.ancho ? ' modal-ancho' : '') + '" role="dialog" aria-modal="true"><div class="modal-h"><span>' + esc(opts.titulo) + '</span>' +
+        '<button type="button" class="modal-x" data-x aria-label="Cerrar" title="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="modal-b">' + (opts.html || '') +
         '</div><div class="modal-f">' + (opts.sinCancelar ? '' : '<button class="btn" data-x>Cancelar</button>') + '<button class="btn ' + (opts.peligro ? 'danger' : 'primary') + '" data-ok>' + esc(opts.ok || 'Aceptar') + '</button></div></div>';
       document.body.appendChild(bg);
-      const close = v => { bg.remove(); resolve(v); };
-      const x = $('[data-x]', bg); if (x) x.onclick = () => close(null);
+      document.body.classList.add('con-modal');
+      const close = v => { bg.remove(); if (!$('.modal-bg')) document.body.classList.remove('con-modal'); resolve(v); };
+      $$('[data-x]', bg).forEach(x => { x.onclick = () => close(null); });
       bg.addEventListener('keydown', e => { if (e.key === 'Escape') close(null); });
+      // Las ventanas solo informativas también se cierran con un clic fuera de ellas; las que piden datos no,
+      // para no perder lo escrito por un clic accidental.
+      if (opts.sinCancelar) {
+        let pulsoFuera = false;
+        bg.addEventListener('mousedown', e => { pulsoFuera = e.target === bg; });
+        bg.addEventListener('click', e => { if (pulsoFuera && e.target === bg) close(null); });
+      }
       $('[data-ok]', bg).onclick = () => {
         const data = {};
         $$('[name]', bg).forEach(i => { data[i.name] = i.type === 'checkbox' ? i.checked : i.value; });
@@ -868,6 +877,42 @@
     });
   }
 
+  /* Búsqueda de personas tolerante: sin tildes, sin importar el orden de las palabras y con un error de
+     digitación por palabra («Grine» encuentra a «Greine»). `consulta` ya viene normalizada con E.norm.
+     Devuelve 0 si alguna palabra no coincide; si no, un puntaje (mayor = más parecido). */
+  const distEdicion = (a, b) => {
+    if (a === b) return 0;
+    const m = a.length, n = b.length;
+    if (Math.abs(m - n) > 2) return 3;
+    let prev = Array.from({ length: n + 1 }, (_, j) => j);
+    for (let i = 1; i <= m; i++) {
+      const cur = [i];
+      for (let j = 1; j <= n; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = cur;
+    }
+    return prev[n];
+  };
+  function puntajeNombre(consulta, nombre) {
+    const qs = String(consulta).split(' ').filter(Boolean);
+    if (!qs.length) return 0;
+    const ns = E.norm(nombre).split(' ').filter(Boolean);
+    let total = 0;
+    for (const q of qs) {
+      let mejor = 0;
+      for (const n of ns) {
+        let s = 0;
+        if (n === q) s = 3;
+        else if (q.length >= 3 && n.startsWith(q)) s = 2;
+        else if (q.length >= 4 && n.length >= 4 && distEdicion(q, n) <= (q.length >= 8 ? 2 : 1)) s = 1;
+        if (s > mejor) mejor = s;
+        if (mejor === 3) break;
+      }
+      if (!mejor) return 0;
+      total += mejor;
+    }
+    return total;
+  }
+
   function buscarProfesor(cursoId, q) {
     const box = $('#busca-res-' + cursoId);
     if (!box) return;
@@ -875,9 +920,13 @@
     if (q.length < 3) { box.innerHTML = ''; return; }
     const c = cursoPorId().get(cursoId);
     const perfil = perfilPorId().get(c.perfilId);
-    const res = S.ds.profesores.filter(p => E.norm(p.nombre).includes(q)).slice(0, 12);
+    // Busca en TODA la base (también a quienes hoy no cumplen requisitos) y tolera errores de escritura.
+    const hallados = S.ds.profesores.map(p => ({ p, s: E.norm(p.nombre).includes(q) ? 10 : puntajeNombre(q, p.nombre) })).filter(x => x.s > 0)
+      .sort((a, b) => b.s - a.s || a.p.nombre.localeCompare(b.p.nombre, 'es')).slice(0, 15);
+    const res = hallados.map(x => x.p);
     if (!res.length) { box.innerHTML = '<div class="muted small">Sin coincidencias.</div>'; return; }
-    box.innerHTML = res.map(p => {
+    const aprox = hallados.some(x => x.s < 10) ? '<div class="muted small">Incluye coincidencias aproximadas, por si hay un error de escritura en el nombre.</div>' : '';
+    box.innerHTML = aprox + res.map(p => {
       const ev = E.evaluar(perfil, p, S.config);
       const lbl = ev.soloPosgrado ? '<span class="chip st-dir">Pregrado no afín · revisión del Director</span>' : ev.tier === 3 ?'<span class="chip st-aprob">Cumple requisitos verificables</span>' : ev.tier > 0 ? '<span class="chip st-valid">Por validar</span>' : '<span class="chip st-pend">No acredita requisitos obligatorios</span>';
       return '<div class="cand"><div><div class="n">' + esc(p.nombre) + '</div><div class="small muted">' + esc((p.titulos.filter(t => t.nivel === 'Profesional')[0] || {}).titulo || 'Sin pregrado registrado') + ' · ' + esc(p.estadoBDC) + ' · carga ' + (S.an.carga.get(p.id) || 0) + ' h</div></div><div class="btn-row">' + lbl +
@@ -1045,15 +1094,26 @@
     const q = E.norm($('#d-q').value), scope = $('#d-scope').value, bdc = $('#d-bdc').value;
     const antecedentes = docentesAntecedentes();
     let lista;
-    if (scope === 'asig') lista = [...S.an.asignados.keys()].map(id => profPorId().get(id)).filter(Boolean).concat(antecedentes);
+    // Al escribir una búsqueda se revisa TODA la base (también quienes no tienen asignación ni antecedente).
+    const amplia = scope === 'asig' && q.length >= 2;
+    if (scope === 'asig' && !amplia) lista = [...S.an.asignados.keys()].map(id => profPorId().get(id)).filter(Boolean).concat(antecedentes);
     else lista = S.ds.profesores.concat(antecedentes.filter(p => !profPorId().has(p.id)));
-    lista = lista.filter(p => (!bdc || p.estadoBDC === bdc) && (!q || E.norm(p.nombre + ' ' + p.titulos.map(t => t.titulo + ' ' + t.institucion).join(' ')).includes(q)));
-    if (scope === 'asig') lista.sort((a, b) => (S.an.carga.get(b.id) || 0) - (S.an.carga.get(a.id) || 0) || a.nombre.localeCompare(b.nombre, 'es'));
+    const aprox = new Map();
+    lista = lista.filter(p => {
+      if (bdc && p.estadoBDC !== bdc) return false;
+      if (!q) return true;
+      if (E.norm(p.nombre + ' ' + p.titulos.map(t => t.titulo + ' ' + t.institucion).join(' ')).includes(q)) { aprox.set(p.id, 10); return true; }
+      const s = puntajeNombre(q, p.nombre); // tolera errores de escritura en el nombre
+      if (s > 0) aprox.set(p.id, s);
+      return s > 0;
+    });
+    if (q) lista.sort((a, b) => (aprox.get(b.id) || 0) - (aprox.get(a.id) || 0) || a.nombre.localeCompare(b.nombre, 'es'));
+    else if (scope === 'asig') lista.sort((a, b) => (S.an.carga.get(b.id) || 0) - (S.an.carga.get(a.id) || 0) || a.nombre.localeCompare(b.nombre, 'es'));
     const PAG = 50, pages = Math.max(1, Math.ceil(lista.length / PAG));
     S.docPage = Math.min(S.docPage, pages - 1);
     const vis = lista.slice(S.docPage * PAG, S.docPage * PAG + PAG);
     const sinPropuesta = antecedentes.filter(p => !p._sinFichaAsignado).length;
-    $('#doc-count').textContent = lista.length.toLocaleString('es-CO') + ' profesores' + (sinPropuesta ? ' · ' + sinPropuesta.toLocaleString('es-CO') + ' antecedentes 2026-II sin propuesta 2027-I' : '');
+    $('#doc-count').textContent = lista.length.toLocaleString('es-CO') + ' profesores' + (amplia ? ' · búsqueda en toda la base' : (sinPropuesta ? ' · ' + sinPropuesta.toLocaleString('es-CO') + ' antecedentes 2026-II sin propuesta 2027-I' : ''));
     $('#doc-table').innerHTML = '<thead><tr><th>Profesor</th><th>Mayor nivel / pregrado</th><th class="num">Docencia (años)</th><th>Estado BDC</th><th>Carga</th><th>Asignaturas</th></tr></thead><tbody>' +
       (vis.length ? vis.map(p => {
         const h = S.an.carga.get(p.id) || 0;
@@ -1081,19 +1141,19 @@
       const h = '<div class="notice info">No figura en la base de formación académica ni de experiencia cargada; estos son los únicos datos disponibles, tomados de «Asignación Docente 2026-2».</div>' +
         (asig.length ? '<div style="margin-top:10px"><b>Asignaturas asignadas (' + (S.an.carga.get(id) || 0) + ' h)</b><ul class="obs">' + asig.map(c => '<li>' + esc(c.asignatura) + ' · ' + esc(corto(c.programa)) + '</li>').join('') + '</ul></div>' : '') +
         '<div style="margin-top:10px"><b>Asignatura(s) en 2026-II</b><ul class="obs">' + (antecedente ? antecedente._anteced2026.map(r => '<li>' + esc(r) + '</li>').join('') : '<li class="muted">Sin datos</li>') + '</ul></div>';
-      modal({ titulo: (antecedente && antecedente.nombre) || id, html: h, ok: 'Cerrar', sinCancelar: true });
+      modal({ titulo: (antecedente && antecedente.nombre) || id, html: h, ok: 'Cerrar', sinCancelar: true, ancho: true });
       return;
     }
     const cs = (S.an.asignados.get(id) || []).map(cid => cursoPorId().get(cid));
     const h = '<div class="small muted">' + esc(p.estadoBDC) + ' · ' + esc(p.unidades.join(', ')) + '</div>' +
       (antecedente ? '<div class="notice" style="margin:10px 0"><b>Antecedente 2026-II sin propuesta de asignación 2027-I:</b> ' + antecedente._anteced2026.map(esc).join('; ') + '.</div>' : '') +
-      '<table class="t"><thead><tr><th>Nivel</th><th>Título</th><th>Institución</th><th>Año</th><th>Graduado</th></tr></thead><tbody>' +
-      p.titulos.map(t => '<tr><td>' + esc(t.nivel) + '</td><td>' + esc(t.titulo) + '</td><td class="small">' + esc(t.institucion) + '</td><td>' + esc(t.fecha) + '</td><td>' + (t.graduado === true ? 'Sí' : t.graduado === false ? 'No' : '—') + '</td></tr>').join('') + '</tbody></table>' +
+      '<div class="table-wrap"><table class="t"><thead><tr><th>Nivel</th><th>Título</th><th>Institución</th><th>Año</th><th>Graduado</th></tr></thead><tbody>' +
+      p.titulos.map(t => '<tr><td>' + esc(t.nivel) + '</td><td>' + esc(t.titulo) + '</td><td class="small">' + esc(t.institucion) + '</td><td>' + esc(t.fecha) + '</td><td>' + (t.graduado === true ? 'Sí' : t.graduado === false ? 'No' : '—') + '</td></tr>').join('') + '</tbody></table></div>' +
       (p.exp ? '<div class="kv"><div><b>Docencia total</b>' + p.exp.docenciaTotal.toFixed(1) + ' años</div><div><b>Universitaria</b>' + p.exp.docenciaUniv.toFixed(1) + '</div><div><b>Instituciones educativas</b>' + p.exp.docenciaIE.toFixed(1) + '</div><div><b>Investigación</b>' + p.exp.investigacion.toFixed(1) + '</div><div><b>Profesional</b>' + p.exp.profesional.toFixed(1) + '</div></div>' +
         '<div class="small">Principales empleadores (docencia): ' + esc(p.exp.empleadores.map(e => e.nombre + ' (' + e.anios.toFixed(1) + ' a.)').join('; ') || '—') + '</div>' : '<div class="muted">Sin registros de experiencia.</div>') +
       '<div><b>Asignaturas asignadas (' + (S.an.carga.get(id) || 0) + ' h)</b><ul class="obs">' + (cs.map(c => '<li><a href="#" data-c="' + c.id + '">' + esc(c.asignatura) + '</a> · ' + esc(corto(c.programa)) + ' · ' + esc(S.an.resultados.get(c.id).estado) + '</li>').join('') || '<li class="muted">Ninguna</li>') + '</ul></div>';
-    modal({ titulo: p.nombre, html: h, ok: 'Cerrar', sinCancelar: true });
-    setTimeout(() => $$('.modal [data-c]').forEach(a => a.onclick = e => { e.preventDefault(); $('.modal-bg').remove(); abrirDetalle(a.dataset.c); }), 50);
+    modal({ titulo: p.nombre, html: h, ok: 'Cerrar', sinCancelar: true, ancho: true });
+    setTimeout(() => $$('.modal [data-c]').forEach(a => a.onclick = e => { e.preventDefault(); const x = $('.modal-bg [data-x]'); if (x) x.click(); abrirDetalle(a.dataset.c); }), 50);
   }
 
   /* ================================================================== */
@@ -1497,6 +1557,41 @@
   /* ================================================================== */
   /* Tema                                                                */
   /* ================================================================== */
+  /* Desplegables (details.sec y details.oferta-det): se abren y cierran con una animación suave de la altura
+     y el icono gira al mismo tiempo. Sin esto el navegador los abre de golpe. Respeta «reducir movimiento». */
+  (function () {
+    const movimientoReducido = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+    document.addEventListener('click', ev => {
+      const sum = ev.target.closest && ev.target.closest('summary');
+      if (!sum) return;
+      const det = sum.parentElement;
+      if (!det || !det.matches('details.sec, details.oferta-det')) return;
+      ev.preventDefault();
+      const abrir = !(det.open && !det.classList.contains('cerrando'));
+      if (movimientoReducido() || !det.animate) { det.classList.remove('cerrando'); det.open = abrir; return; }
+      const ini = det.getBoundingClientRect().height;      // altura actual (por si se pulsa a mitad de una animación)
+      if (det._anim) { det._anim.onfinish = null; det._anim.cancel(); det._anim = null; }
+      det.style.overflow = 'hidden';
+      let fin;
+      if (abrir) { det.classList.remove('cerrando'); det.open = true; fin = det.getBoundingClientRect().height; }
+      else { det.classList.add('cerrando'); fin = sum.getBoundingClientRect().height; }
+      const DURACION = 280;
+      const a = det.animate([{ height: ini + 'px' }, { height: fin + 'px' }], { duration: DURACION, easing: 'cubic-bezier(.4, 0, .2, 1)' });
+      det._anim = a;
+      let terminada = false;
+      const terminar = () => {
+        if (terminada || det._anim !== a) return;
+        terminada = true;
+        try { a.cancel(); } catch (e) { /* ya terminada */ }   // libera la altura animada (si el respaldo llegó antes que el navegador)
+        det._anim = null; det.style.overflow = '';
+        if (!abrir) { det.open = false; det.classList.remove('cerrando'); }
+      };
+      a.onfinish = terminar;
+      // Respaldo: con la ventana en segundo plano el navegador puede no avisar que la animación terminó.
+      setTimeout(terminar, DURACION + 80);
+    });
+  })();
+
   (function () {
     let t = null;
     try { t = localStorage.getItem('ad_tema'); } catch (e) { /* sin acceso */ }
