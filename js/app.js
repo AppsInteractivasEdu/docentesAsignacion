@@ -822,7 +822,7 @@
         const evs = cands.map(x => ({ x, ev: E.evaluar(perfilSlot, x.p, S.config) }));
         const filasReq = [['Formación de pregrado', 'pre'], ['Formación posgradual', 'pos'], ['Experiencia docente', 'exp'], ['Experiencia específica', 'expEsp'], ['Experiencia investigativa', 'inv'], ['Competencias', 'comp'], ['Hoja de vida (BDC)', 'bdc']];
         h.push(env('<div class="card"><div class="card-h"><h3>Profesores que cumplen el perfil (matriz de correspondencia)</h3><span class="small muted">' + (rSlot.nIdoneos || 0) + ' cumplen requisitos verificables · ' + (rSlot.nCandidatos || 0) + ' con correspondencia total o parcial</span></div>' +
-          (evs.length ? '<div class="table-wrap"><table class="t req-table"><thead><tr><th>Requisito</th>' + evs.map(({ x, ev }) => '<th style="min-width:230px;white-space:normal"><div>' + esc(x.rol) + '</div><div style="text-transform:none;color:var(--text);font-size:13px">' + esc(x.p.nombre) + '</div><div style="text-transform:none" class="small"><span class="score">' + (ev.score != null ? ev.score : '—') + '</span> ' + esc(E.nivelCorrespondencia(ev)) + ' · carga ' + (S.an.carga.get(x.p.id) || 0) + ' h</div>' +
+          (evs.length ? '<div class="req-top" aria-hidden="true"><div></div></div><div class="table-wrap req-wrap"><table class="t req-table"><thead><tr><th>Requisito</th>' + evs.map(({ x, ev }) => '<th style="min-width:230px;white-space:normal"><div>' + esc(x.rol) + '</div><div style="text-transform:none;color:var(--text);font-size:13px">' + esc(x.p.nombre) + '</div><div style="text-transform:none" class="small"><span class="score">' + (ev.score != null ? ev.score : '—') + '</span> ' + esc(E.nivelCorrespondencia(ev)) + ' · carga ' + (S.an.carga.get(x.p.id) || 0) + ' h</div>' +
             (can('editar') && x.p.id !== rSlot.docenteId ? '<button class="btn sm" style="margin-top:6px" data-asignar="' + esc(x.p.id) + '" data-id="' + sid + '">Asignar este docente</button>' : '') + '</th>').join('') + '</tr></thead><tbody>' +
             filasReq.map(([lbl, k]) => '<tr><td>' + lbl + '</td>' + evs.map(({ ev }) => '<td>' + celdaReq(ev[k]) + '</td>').join('') + '</tr>').join('') +
             (perfilSlot.otros.length ? '<tr><td>Otros requisitos</td>' + evs.map(({ ev }) => '<td class="small">' + esc((ev.otros || []).map(o2 => o2.nombre + ': ' + E.R[o2.s]).join('; ') || '—') + '</td>').join('') + '</tr>' : '') +
@@ -1630,4 +1630,21 @@
     if (u) { S.user = u; await entrar(); }
     else mostrarAuth('login');
   })();
+})();
+
+// Barra de desplazamiento superior de la matriz de correspondencia (se mantiene sincronizada con la inferior).
+(function () {
+  function preparar(wrap) {
+    if (wrap.dataset.sc) return; wrap.dataset.sc = '1';
+    const top = wrap.previousElementSibling; if (!top || !top.classList.contains('req-top')) return;
+    const inner = top.firstElementChild; let a = false;
+    const medir = () => { inner.style.width = wrap.scrollWidth + 'px'; top.style.display = wrap.scrollWidth > wrap.clientWidth + 2 ? '' : 'none'; };
+    top.addEventListener('scroll', () => { if (a) { a = false; return; } a = true; wrap.scrollLeft = top.scrollLeft; });
+    wrap.addEventListener('scroll', () => { if (a) { a = false; return; } a = true; top.scrollLeft = wrap.scrollLeft; });
+    if (window.ResizeObserver) new ResizeObserver(medir).observe(wrap);
+    medir(); setTimeout(medir, 150);
+  }
+  const revisar = () => document.querySelectorAll('.req-wrap:not([data-sc])').forEach(preparar);
+  new MutationObserver(revisar).observe(document.body, { childList: true, subtree: true });
+  revisar();
 })();
