@@ -1041,7 +1041,7 @@ body.con-modal { overflow: hidden; }
 .modal-x:hover { background: var(--surface-3); color: var(--text); }
 .modal-x svg { width: 18px; height: 18px; }
 /* Matriz de correspondencia al 85 % con barra de desplazamiento superior; observaciones más legibles */
-.req-table { zoom: 0.85; }
+.req-table { zoom: 0.95; }
 .req-top { overflow-x: auto; overflow-y: hidden; height: 16px; margin: 0; border-bottom: 1px solid var(--border); }
 .req-top > div { height: 1px; }
 ul.obs { font-size: 14.5px; }
