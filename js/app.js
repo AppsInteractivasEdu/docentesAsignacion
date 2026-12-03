@@ -318,6 +318,48 @@
     }
   }
 
+  /* ---- Base de profesores publicada vs. la guardada en este navegador ----
+     El navegador guarda su propia copia de los datos (se vuelve a guardar en cada ingreso). Sin esto, una
+     BDC nueva publicada en GitHub nunca llegaba a quien ya había usado la aplicación: sus docentes nuevos
+     no aparecían en el buscador ni en la pestaña «Docentes». Solo se reemplaza una base que sea copia de
+     una base publicada; si el usuario cargó su propio archivo, no se toca. Las decisiones no se tocan. */
+  // BDC del 7 y del 19 de noviembre: por huella y por nombre de archivo (el registro de archivos puede no estar guardado).
+  const BASES_PROF_ANTERIORES = new Set(['ffb6c88672bc6ec7', 'b146a050c15b2ae0', '289bc4dbcd5d64e8', '354c29172cc8e02b']);
+  const NOMBRES_PROF_ANTERIORES = new Set(['Formación académica.xlsx', 'General Detalla Experiencia.xlsx', 'FORMACION ACADEMICA.xlsx', 'BDC ACTUALIZADA NOV 19.xlsx'].map(n => E.norm(n)));
+  const CLAVES_PROF = [['formacion', 'Profesores – formación académica'], ['experiencia', 'Profesores – experiencia']];
+  const archivoBase = tipo => ((window.DATOS_BASE || {}).archivos || []).find(a => a.tipo.indexOf(tipo) === 0);
+  /** Copia de los datos base publicados, marcando qué base de profesores contiene (para poder actualizarla después). */
+  function fuentesBase() {
+    const f = JSON.parse(JSON.stringify(window.DATOS_BASE.fuentes));
+    CLAVES_PROF.forEach(([k, t]) => { const a = archivoBase(t); if (a && f[k]) f[k].deBase = a.huella; });
+    return f;
+  }
+  /** Reemplaza la base de profesores guardada si es una versión anterior de la publicada. Devuelve {antes, despues} o null. */
+  async function actualizarBaseProfesores() {
+    if (!window.DATOS_BASE || !window.DATOS_BASE.fuentes || !S.fuentes) return null;
+    const total = () => (S.fuentes.formacion && S.fuentes.formacion.personas ? S.fuentes.formacion.personas.length : 0);
+    const antes = total();
+    let cambio = false;
+    CLAVES_PROF.forEach(([k, t]) => {
+      const nuevo = archivoBase(t), publicada = window.DATOS_BASE.fuentes[k], actual = S.fuentes[k];
+      if (!nuevo || !publicada) return;
+      const reg = S.archivos.find(a => a.tipo.indexOf(t) === 0);
+      const huella = actual && (actual.deBase || (reg && reg.huella));
+      const esCopiaBase = !actual || !!actual.deBase || BASES_PROF_ANTERIORES.has(huella) || huella === nuevo.huella ||
+        (!reg && NOMBRES_PROF_ANTERIORES.has(E.norm(actual.archivo || '')));
+      if (!esCopiaBase) return; // archivo cargado por el usuario
+      if (actual && huella === nuevo.huella) { if (!actual.deBase) { actual.deBase = nuevo.huella; cambio = true; } return; } // ya está al día
+      S.fuentes[k] = JSON.parse(JSON.stringify(publicada)); S.fuentes[k].deBase = nuevo.huella;
+      S.archivos = S.archivos.filter(a => a.tipo.indexOf(t) !== 0).concat([Object.assign({}, nuevo)]);
+      cambio = true;
+    });
+    if (!cambio) return null;
+    S.fuentesMod = true;
+    await Store.set('fuentes', S.fuentes); await Store.set('archivos', S.archivos);
+    const despues = total();
+    return despues !== antes ? { antes, despues } : null;
+  }
+
   async function entrar() {
     $('#auth').classList.add('hidden');
     $('#app').classList.remove('hidden');
@@ -329,6 +371,7 @@
     if (!S.ds || Store.modo === 'remote') {
       loading(true, 'Cargando datos…');
       await tick();
+      let baseActualizada = null;
       const f = await Store.get('fuentes');
       if (f) {
         S.fuentes = f; S.fuentesMod = true; S.archivos = (await Store.get('archivos')) || [];
@@ -339,8 +382,9 @@
           if (reg && !S.archivos.some(a => /hist[oó]rica/.test(a.tipo))) S.archivos.push(Object.assign({}, reg));
           await Store.set('fuentes', f); await Store.set('archivos', S.archivos);
         }
+        baseActualizada = await actualizarBaseProfesores();
       }
-      else if (window.DATOS_BASE) { S.fuentes = JSON.parse(JSON.stringify(window.DATOS_BASE.fuentes)); S.archivos = window.DATOS_BASE.archivos.slice(); }
+      else if (window.DATOS_BASE) { S.fuentes = fuentesBase(); S.archivos = window.DATOS_BASE.archivos.slice(); }
       else S.fuentes = { planes: [], perfilDocs: [], formacion: null, experiencia: null };
       await refrescarPerfilesEnVivo();
       S.overrides = (await Store.get('overrides')) || {};
@@ -349,6 +393,7 @@
       S.snapshots = (await Store.get('snapshots')) || [];
       await reconstruir();
       loading(false);
+      if (baseActualizada) toast('Se actualizó la base de profesores: ' + baseActualizada.antes.toLocaleString('es-CO') + ' → ' + baseActualizada.despues.toLocaleString('es-CO') + ' docentes. Sus decisiones no cambiaron.');
     } else renderTodo();
     poblarFiltros();
     iniciarOferta();
@@ -1433,7 +1478,7 @@
       };
       $('#bk-base').onclick = async () => {
         if (!await confirmar('Restaurar archivos base', 'Se descartarán los archivos cargados por los usuarios y se usarán los datos base generados a partir de los archivos originales. Las decisiones (aprobaciones, cambios) se conservan.', 'Restaurar', true)) return;
-        S.fuentes = JSON.parse(JSON.stringify(window.DATOS_BASE.fuentes)); S.archivos = window.DATOS_BASE.archivos.slice(); S.fuentesMod = false;
+        S.fuentes = fuentesBase(); S.archivos = window.DATOS_BASE.archivos.slice(); S.fuentesMod = false;
         await Store.del('fuentes'); await Store.del('archivos');
         await registrar({ accion: 'Restauración de archivos base' });
         loading(true, 'Recalculando…'); await tick(); await reconstruir(); poblarFiltros(); loading(false);

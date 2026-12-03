@@ -40,6 +40,8 @@ Lee de la carpeta indicada: `*plan*.xlsx` (plan de estudios), el archivo de form
 ## Formato del archivo «Asignación Docente 2026-2.xlsx»
 Hoja preferida **CONSOLIDADO** (si no existe, se leen todas). Columnas requeridas: `PROGRAMA`, `NUMERO` (identificación, se cruza con la base de profesores), `DOCENTE`, `ASIGNATURA`. Se usan además `PERIODO`, `GRUPO` y `COD. MAT`.
 
+**Actualización de la base de profesores en los navegadores:** el navegador guarda su propia copia de los datos. Al ingresar, si la base de profesores guardada es una versión anterior de la publicada (copia de una base de GitHub, no un archivo cargado por el usuario), se reemplaza automáticamente por la publicada y se avisa con un mensaje. Las decisiones, el historial y los usuarios no se tocan. Si el usuario cargó su propio archivo de formación o experiencia, no se modifica. Al publicar una base nueva, no hace falta hacer nada más; solo si una base publicada antes de esta función no está en la lista `BASES_PROF_ANTERIORES` de `js/app.js` habría que añadirla.
+
 ## Archivo opcional de carga institucional 2027-I
 Primera hoja con una columna de identificación (`IDENTIFICACIÓN`, `CEDULA`, `NUMERO` o `DOCUMENTO`) o de nombre (`NOMBRE`/`DOCENTE`) y una columna `HORAS` con las horas ya comprometidas en otras unidades académicas.
 
