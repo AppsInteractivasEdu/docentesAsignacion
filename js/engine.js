@@ -467,8 +467,46 @@
       }
       if (best && bs >= 0.5) { c.perfilSugerido = best.id; c.perfilNota = 'No existe perfil con la denominación oficial de la asignatura. Perfil posiblemente equivalente: "' + best.titulo + '" (requiere validación académica).'; }
     });
+    aplicarHomologacionesBase(cursos, perfiles).forEach(id => usados.add(id));
     const huerfanos = perfiles.filter(p => !usados.has(p.id));
     return { huerfanos };
+  }
+
+  /**
+   * Homologaciones de perfil decididas por el Departamento (2 dic 2026). Viven en el código, no en el
+   * navegador: se aplican igual en cualquier computador. Solo actúan sobre asignaturas que no tienen
+   * perfil propio. Una homologación manual hecha en la aplicación (decisión del usuario) siempre prevalece.
+   * Para añadir otra: agregar una fila (programa, plan y nombre de la asignatura; programa y título del perfil).
+   */
+  const MOTIVO_HISTORIA = 'misma asignatura con otra denominación («Historia de la Educación y Praxis Pedagógica» / «Historia de la Educación y la Pedagogía»)';
+  const HOMOLOGACIONES_BASE = [].concat(
+    ['Artes', 'Ciencias Naturales y Educación Ambiental', 'Educación Campesina y Rural', 'Etnoeducación', 'Lenguas Extranjeras con Énfasis en Inglés',
+      'Literatura y Lengua Castellana', 'Matemáticas', 'Química', 'Tecnología'].map(p => ({
+      programa: 'Licenciatura en ' + p, plan: 'Plan de transición', asignatura: 'Historia de la Educación y Praxis Pedagógica',
+      perfilPrograma: 'Licenciatura en ' + p, perfil: 'Historia de la Educación y la Pedagogía', motivo: MOTIVO_HISTORIA,
+    })),
+    [
+      { programa: 'Licenciatura en Educación Infantil', plan: 'Plan anterior', asignatura: 'Historia de la Educación y la Pedagogía',
+        perfilPrograma: 'Licenciatura en Educación Infantil', perfil: 'Historia de la Educación y la Praxis Pedagógica', motivo: MOTIVO_HISTORIA },
+      { programa: 'Licenciatura en Artes', plan: 'Plan de transición', asignatura: 'Didáctica de las Artes Plásticas y Visuales',
+        perfilPrograma: 'Licenciatura en Artes', perfil: 'Didáctica de las Artes Plásticas', motivo: 'misma didáctica con otra denominación' },
+      { programa: 'Licenciatura en Química', plan: 'Plan de transición', asignatura: 'Didáctica de la Química I',
+        perfilPrograma: 'Licenciatura en Química', perfil: 'Didáctica de la Química II (Plan de Transición)', motivo: 'perfil de la didáctica del mismo plan de transición (aprobado por el Departamento)' },
+    ]
+  );
+  function aplicarHomologacionesBase(cursos, perfiles) {
+    const usados = new Set();
+    cursos.forEach(c => {
+      if (c.perfilId) return;
+      const r = HOMOLOGACIONES_BASE.find(h => norm(h.programa) === norm(c.programa) && norm(h.plan) === norm(c.plan) && norm(h.asignatura) === norm(c.asignatura));
+      if (!r) return;
+      const p = perfiles.find(x => norm(x.programa) === norm(r.perfilPrograma) && norm(x.titulo) === norm(r.perfil));
+      if (!p) return; // si ese perfil ya no existe, la asignatura vuelve a verse sin perfil
+      c.perfilId = p.id; c.perfilMatch = 'homologado'; c.perfilSugerido = null;
+      c.perfilNota = 'Perfil homologado por decisión del Departamento: "' + p.titulo + '" (' + p.programa + '). Motivo: ' + r.motivo + '.' + (r.revisar ? ' Pendiente de revisión por el Director.' : '');
+      usados.add(p.id);
+    });
+    return usados;
   }
 
   /* ------------------------------------------------------------------ */
@@ -1765,7 +1803,7 @@
 
   return {
     VERSION, COMP, construirDataset, construirOferta, diagnosticoArchivos, matchPrograma, COMP_ORDEN, EST, ESTADOS, R, DEFAULT_CONFIG,
-    norm, tokens, hash, abreviarPrograma, canonPrograma, nivelPPI, ROMANO, progN, cedula,
+    norm, tokens, hash, abreviarPrograma, canonPrograma, nivelPPI, ROMANO, progN, cedula, HOMOLOGACIONES_BASE,
     procesarPlan, inventario, clasificar, docxParagraphs, pdfParagraphs, parsePerfiles, vincularPerfiles, requisitos,
     procesarFormacion, procesarExperiencia, consolidarProfesores, evaluar, analizar, prepararHistorico, procesarCargaInstitucional,
     resumenProfesor, resumenPerfil, textoCorrespondencia, nivelCorrespondencia, filasReporte, estadisticas, controlCalidad,
