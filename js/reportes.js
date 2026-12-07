@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Generación de reportes Excel (ExcelJS) – compartido por la aplicación web y el script de generación.
  */
 (function (root, factory) {
@@ -434,9 +434,95 @@
     };
   }
 
+  /**
+   * Formato de necesidades 2027-I (componentes del Departamento): mismo diseño del archivo
+   * «FORMATO_DE_NECESIDADES_2027-I_COMPONENTES_DPD.xlsx». Una hoja por programa; dentro de cada una,
+   * un bloque por acuerdo académico (plan anterior primero) con las columnas
+   * Nombre del programa · Asignatura · Número de créditos · Componente · Núm de estudiantes · Núm de grupos.
+   * Se llena con la oferta que definieron los directores (colección `ofertas2027I`): una fila por cada
+   * GRUPO ofertado (grupos = 1 y los estudiantes de ese grupo). Las asignaturas sin ofertar o sin
+   * definir no aparecen. Solo asignaturas del Departamento (mismo criterio que el aplicativo de Perfiles).
+   */
+  const sinTil = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+  function esDPD(o) {
+    const c = sinTil(o.componente);
+    if (c.includes('didactica') || c.includes('practica pedagogica') || c === 'pedagogico' || c === 'componente pedagogico') return true;
+    return sinTil(o.nombrePrograma) === 'licenciatura en educacion infantil' && sinTil(o.asignatura) === 'didactica de la lengua materna';
+  }
+  const HOJAS_NECESIDADES = [
+    ['campesina', 'Lic Ed_Campesina_Rural'], ['ciencias naturales', 'Lic Ciencias Naturales_EA'], ['matematicas', 'Lic en Matemáticas'],
+    ['literatura', 'Lic Literatura'], ['lenguas extranjeras', 'Lic Lenguas_Extranjeras'], ['tecnologia', 'Lic Tecnología'],
+    ['infantil', 'Lic Ed_Infantil'], ['quimica', 'Lic Química'], ['artes', 'Lic en Artes'], ['etnoeducacion', 'Lic Etnoeducación'],
+  ];
+  function nombreHojaNecesidades(programa) {
+    const n = sinTil(programa), h = HOJAS_NECESIDADES.find(x => n.includes(x[0]));
+    let nom = h ? h[1] : 'Lic ' + String(programa).replace(/^Licenciatura (en )?/i, '');
+    if (/distancia/.test(n)) nom = (nom + ' Distancia').slice(0, 31);
+    return nom.slice(0, 31);
+  }
+  function libroNecesidades(ExcelJS, ofertas, docentes) {
+    const wb = nuevoLibro(ExcelJS, 'Formato de necesidades 2027-I – Componentes del Departamento');
+    const filas = (ofertas || []).filter(o => Number(o.grupos) >= 1 && esDPD(o));
+    // El mismo programa puede venir escrito distinto entre acuerdos (p. ej. «Licenciatura en artes» / «… Artes»): una sola hoja.
+    const progs = [...new Set(filas.map(o => sinTil(o.nombrePrograma)))].sort((a, b) => a.localeCompare(b, 'es'));
+    const ENC = ['Nombre del programa', 'Asignatura', 'Número de créditos', 'Componente', 'Núm de estudiantes', 'Núm de grupos', 'Docente'];
+    const ANCHOS = [52, 62, 12, 36, 14, 12, 38];
+    // docentes: Map «ofertaId|grupo» → nombre(s) del docente propuesto/aprobado (varios si el grupo se reparte).
+    const borde = { style: 'thin', color: { argb: 'FFBFBFBF' } };
+    const usados = new Set();
+    let total = 0;
+    progs.forEach(p => {
+      const delProg = filas.filter(o => sinTil(o.nombrePrograma) === p);
+      let nom = nombreHojaNecesidades(delProg[0].nombrePrograma), i = 2;
+      while (usados.has(nom)) nom = nom.slice(0, 28) + ' ' + (i++);
+      usados.add(nom);
+      const ws = wb.addWorksheet(nom);
+      ws.columns = ANCHOS.map(w => ({ width: w }));
+      let r = 1;
+      const acuerdos = [];
+      delProg.forEach(o => { if (!acuerdos.some(a => a.acuerdo === o.acuerdo && a.plan === o.plan)) acuerdos.push({ acuerdo: o.acuerdo, plan: o.plan }); });
+      acuerdos.sort((a, b) => (a.plan === b.plan ? 0 : a.plan === 'Plan anterior' ? -1 : 1));
+      acuerdos.forEach((a, ai) => {
+        if (ai > 0) r += 2; // dos filas en blanco entre acuerdos, como en el formato
+        ws.mergeCells(r, 1, r, 7);
+        const t = ws.getCell(r, 1);
+        t.value = a.acuerdo || a.plan;
+        t.font = { bold: true, size: 12 }; t.alignment = { horizontal: 'center', vertical: 'middle' };
+        t.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: AZUL_CLARO } };
+        r++;
+        ENC.forEach((h, c) => {
+          const cell = ws.getCell(r, c + 1);
+          cell.value = h; cell.font = { bold: true, color: { argb: BLANCO } };
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: AZUL } };
+          cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+        });
+        r++;
+        delProg.filter(o => o.acuerdo === a.acuerdo && o.plan === a.plan)
+          .sort((x, y) => (x.orden || 0) - (y.orden || 0))
+          .forEach(o => {
+            const n = Math.min(10, Math.floor(Number(o.grupos)));
+            for (let g = 1; g <= n; g++) {
+              const est = o.estudiantes && o.estudiantes[g - 1] != null && o.estudiantes[g - 1] !== '' ? Number(o.estudiantes[g - 1]) : '';
+              const doc = (docentes && docentes.get(o.id + '|' + g)) || '';
+              [o.nombrePrograma, o.asignatura, Number(o.creditos) || '', o.componente, est, 1, doc].forEach((v, c) => {
+                const cell = ws.getCell(r, c + 1);
+                cell.value = v; cell.border = c === 6 ? { top: borde, bottom: borde, left: borde, right: borde } : { bottom: borde };
+                cell.alignment = { vertical: 'middle', wrapText: c < 4 || c === 6, horizontal: c >= 2 && c !== 3 && c !== 6 ? 'center' : 'left' };
+              });
+              r++; total++;
+            }
+          });
+      });
+      ws.pageSetup = { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9 };
+    });
+    if (!progs.length) { const ws = wb.addWorksheet('Sin oferta'); ws.getCell(1, 1).value = 'Todavía no hay asignaturas con grupos ofertados.'; }
+    wb._totalFilasNecesidades = total;
+    return wb;
+  }
+
   function nombreArchivo(s) {
     return String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[()]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^Licenciatura_en_/i, 'Lic_').replace(/_+$/, '');
   }
 
-  return { contexto, libroPrograma, libroConsolidado, libroPendientes, libroInventario, libroMatriz, libroComparativo, libroAutorizaciones, nombreArchivo, fmtFecha, COLS_ASIG };
+  return { contexto, libroPrograma, libroConsolidado, libroPendientes, libroInventario, libroMatriz, libroComparativo, libroAutorizaciones, libroNecesidades, nombreArchivo, fmtFecha, COLS_ASIG };
 });

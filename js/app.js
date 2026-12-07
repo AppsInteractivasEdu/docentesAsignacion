@@ -564,7 +564,7 @@
     const prog = S.f.prog;
     $$('[data-downloads]').forEach((box, i) => {
       box.innerHTML =
-        '<button class="btn" data-dl="programa" ' + (prog ? '' : 'disabled title="Seleccione un programa en «Asignación docente»"') + '>⬇ Excel del programa' + (prog ? ': ' + esc(corto(prog)) : ' seleccionado') + '</button>' +
+        '<button class="btn" data-dl="necesidades" title="Formato de necesidades 2027-I de los componentes del Departamento (grupos y estudiantes definidos por los directores)">⬇ Excel formato de necesidades 2027-I</button>' +
         '<button class="btn primary" data-dl="consolidado">⬇ Excel general consolidado</button>' +
         '<button class="btn" data-dl="pendientes">⬇ Asignaturas sin docente asignado</button>' +
         (i === 0 ? '<button class="btn" data-dl="inventario">⬇ Inventario</button><button class="btn" data-dl="matriz">⬇ Matriz de correspondencia</button>' : '') +
@@ -574,6 +574,30 @@
   }
   async function descargar(tipo) {
     if (!can('exportar')) return toast('Su rol no permite exportar.', true);
+    if (tipo === 'necesidades') {
+      // Formato de necesidades: solo depende de la oferta de los directores, no de la asignación.
+      if (!S.ofertaLista || !S.ofertas.length) return toast('Todavía no hay oferta 2027-I cargada. Inicie sesión en la vista «Asignación 2027-I» y espere a que sincronice.', true);
+      loading(true, 'Generando formato de necesidades…');
+      await tick();
+      try {
+        // Docente propuesto o aprobado en la Asignación 2027-I para cada grupo (se calcula aunque se esté en otra vista).
+        if (S.O && !S.O.an) calcularConjunto(S.O);
+        const docentes = new Map();
+        ((S.O && S.O.filas) || []).forEach(f => {
+          if (!f.docente || f.docente === 'Por designar' || !f.ofertaId) return;
+          const k = f.ofertaId + '|' + f.grupo;
+          docentes.set(k, docentes.has(k) ? docentes.get(k) + ' / ' + f.docente : f.docente);
+        });
+        const wb = window.Reportes.libroNecesidades(ExcelJS, S.ofertas, docentes);
+        const nombre = 'FORMATO_DE_NECESIDADES_2027-I_COMPONENTES_DPD_' + new Date().toISOString().slice(0, 10) + '.xlsx';
+        guardarBlob(await wb.xlsx.writeBuffer(), nombre, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        await registrar({ accion: 'Exportación Excel', despues: nombre });
+        renderHistorial();
+        toast('Archivo generado: ' + nombre + ' (' + wb._totalFilasNecesidades + ' grupos ofertados)');
+      } catch (e) { console.error(e); toast('No fue posible generar el archivo: ' + e.message, true); }
+      loading(false);
+      return;
+    }
     loading(true, 'Generando archivo Excel…');
     await tick();
     try {
@@ -1656,7 +1680,7 @@
       '<h3>2. Consultar por programa y componente</h3><ol><li>En «Asignación docente» elija el <b>programa</b> en el selector desplegable.</li><li>Filtre por <b>componente</b> (Pedagógico, Didáctica de las Disciplinas, Práctica Pedagógica Investigativa o todos), plan de estudios y estado.</li><li>Use el buscador para encontrar un profesor, programa o asignatura.</li></ol>' +
       '<h3>3. Revisar y modificar una propuesta</h3><ol><li>Pulse una asignatura: verá el perfil requerido, el docente propuesto, su resumen verificable y la matriz con los profesores que cumplen.</li><li>Cada requisito se marca como <b>✓ acreditado</b>, <b>≈ afinidad por validar</b>, <b>? información insuficiente</b> o <b>✗ no acreditado</b>.</li><li>Para cambiar el docente pulse «Asignar este docente» en una alternativa o busque otro profesor de la base. El motivo es obligatorio y queda en el historial.</li><li>Pulse «Aprobar asignación» cuando la propuesta haya sido validada. Las aprobaciones se conservan aunque se carguen archivos nuevos.</li><li>Las asignaturas sin perfil pueden <b>homologarse</b> con un perfil existente, como decisión académica registrada.</li></ol>' +
       '<h3>4. Estados</h3><ul><li><b>Asignación propuesta</b>: el profesor acredita pregrado, posgrado, experiencia mínima y hoja de vida habilitada.</li><li><b>Asignación aprobada</b>: validada por un usuario con permiso de aprobación.</li><li><b>Pendiente de validación</b>: hay afinidad por validar, información insuficiente o una asignación manual sin requisitos verificables.</li><li><b>Pendiente por designar</b>: ningún profesor acredita los requisitos, los idóneos alcanzaron el tope de horas o la carga supera el tope.</li><li><b>Perfil no disponible</b>: la asignatura no tiene perfil docente definido.</li></ul>' +
-      '<h3>5. Descargas Excel</h3><ul><li><b>Excel del programa seleccionado</b>: hoja de asignación (columnas A–J), matriz de correspondencia, inventario y pendientes.</li><li><b>Excel general consolidado</b>: hoja consolidada, una hoja por programa, resumen estadístico, pendientes por designar, pendientes de validación, carga docente, matriz, inventario, control de calidad y registro de cambios.</li><li><b>Asignaturas sin docente asignado</b>.</li></ul>' +
+      '<h3>5. Descargas Excel</h3><ul><li><b>Excel formato de necesidades 2027-I</b>: el formato oficial de los componentes del Departamento, una hoja por programa y una fila por grupo ofertado, con los grupos y estudiantes que definieron los directores (no incluye asignaturas sin ofertar).</li><li><b>Excel general consolidado</b>: hoja consolidada, una hoja por programa, resumen estadístico, pendientes por designar, pendientes de validación, carga docente, matriz, inventario, control de calidad y registro de cambios.</li><li><b>Asignaturas sin docente asignado</b>.</li></ul>' +
       '<h3>6. Archivos</h3><ul><li>En «Archivos y configuración» el Administrador carga o reemplaza planes (.xlsx), perfiles (.docx o .pdf, uno por programa) y bases de profesores (.xlsx). Los 10 perfiles se pueden actualizar en cualquier momento, en el formato que esté disponible. El sistema detecta archivos faltantes, duplicados o inconsistentes y recalcula todo automáticamente.</li><li>Configure el tope de horas (8 h por defecto), las horas por crédito y los planes incluidos.</li></ul>' +
       '<h3>7. Respaldo y trazabilidad</h3><ul><li>Los datos se guardan en el navegador (IndexedDB) y se conservan al cerrar la aplicación. Se crean puntos de restauración automáticos con cada decisión.</li><li>Descargue periódicamente el <b>respaldo .json</b>; puede restaurarlo en otro equipo.</li><li>El «Historial» registra usuario, fecha, valor anterior, valor nuevo y motivo de cada modificación.</li></ul>' +
       '<h3>8. Fase 7 · Continuidad 2026-II → 2027-I</h3><ul>' +
