@@ -1725,7 +1725,11 @@
   /* ================================================================== */
   function ajustarEncabezadoFijo() {
     const tb = document.querySelector('.topbar'), tabs = document.querySelector('.tabs');
-    if (tb && tabs) document.documentElement.style.setProperty('--sticky-top', (tb.offsetHeight + tabs.offsetHeight - 1) + 'px');
+    if (tb && tabs) {
+      // Las pestañas se anclan justo debajo del encabezado (su altura real) y la cabecera de las tablas, debajo de ambos.
+      document.documentElement.style.setProperty('--topbar-h', tb.offsetHeight + 'px');
+      document.documentElement.style.setProperty('--sticky-top', (tb.offsetHeight + tabs.offsetHeight - 1) + 'px');
+    }
   }
   window.addEventListener('resize', ajustarEncabezadoFijo);
   document.addEventListener('click', e => { if (e.target.closest('.tab')) setTimeout(ajustarEncabezadoFijo, 0); });

@@ -204,7 +204,7 @@ p { margin: 0; }
 .tabs {
   background: var(--surface);
   border-bottom: 1px solid var(--border);
-  position: sticky; top: 60px; z-index: 40;
+  position: sticky; top: var(--topbar-h, 84px); z-index: 40;
   box-shadow: 0 1px 0 var(--border);
 }
 .tabs-in {
