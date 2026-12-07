@@ -1046,3 +1046,8 @@ body.con-modal { overflow: hidden; }
 .req-top > div { height: 1px; }
 ul.obs { font-size: 14.5px; }
 ul.obs li { margin-bottom: 6px; line-height: 1.45; }
+
+/* Botón del Excel de formato de necesidades 2027-I: verde, letras blancas con leve contorno negro */
+.btn.btn-necesidades { background: #1e8e3e; border-color: #146c2e; color: #fff; font-weight: 600;
+  text-shadow: -1px -1px 0 rgba(0,0,0,.55), 1px -1px 0 rgba(0,0,0,.55), -1px 1px 0 rgba(0,0,0,.55), 1px 1px 0 rgba(0,0,0,.55); }
+.btn.btn-necesidades:hover:not(:disabled) { background: #187534; border-color: #0f5324; color: #fff; }

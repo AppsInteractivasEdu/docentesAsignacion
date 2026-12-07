@@ -564,7 +564,7 @@
     const prog = S.f.prog;
     $$('[data-downloads]').forEach((box, i) => {
       box.innerHTML =
-        '<button class="btn" data-dl="necesidades" title="Formato de necesidades 2027-I de los componentes del Departamento (grupos y estudiantes definidos por los directores)">⬇ Excel formato de necesidades 2027-I</button>' +
+        '<button class="btn btn-necesidades" data-dl="necesidades" title="Formato de necesidades 2027-I de los componentes del Departamento (grupos y estudiantes definidos por los directores)">⬇ Excel formato de necesidades 2027-I</button>' +
         '<button class="btn primary" data-dl="consolidado">⬇ Excel general consolidado</button>' +
         '<button class="btn" data-dl="pendientes">⬇ Asignaturas sin docente asignado</button>' +
         (i === 0 ? '<button class="btn" data-dl="inventario">⬇ Inventario</button><button class="btn" data-dl="matriz">⬇ Matriz de correspondencia</button>' : '') +
@@ -584,8 +584,8 @@
         if (S.O && !S.O.an) calcularConjunto(S.O);
         const docentes = new Map();
         ((S.O && S.O.filas) || []).forEach(f => {
-          if (!f.docente || f.docente === 'Por designar' || !f.ofertaId) return;
-          const k = f.ofertaId + '|' + f.grupo;
+          if (!f.docente || f.docente === 'Por designar' || !f.grupoClave) return;
+          const k = f.grupoClave; // «idOferta|grupo», la misma clave que usa el reporte
           docentes.set(k, docentes.has(k) ? docentes.get(k) + ' / ' + f.docente : f.docente);
         });
         const wb = window.Reportes.libroNecesidades(ExcelJS, S.ofertas, docentes);
