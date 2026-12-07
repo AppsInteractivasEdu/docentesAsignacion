@@ -115,5 +115,8 @@
     }
   }
 
-  root.Oferta = { iniciar, detener, iniciarSesion, cerrarSesion, mensajeError, COLECCION };
+  /** Contexto de Firebase ya iniciado (lo reutiliza js/sync.js): { fs, db, user } o null si no hay sesión. */
+  function contexto() { return M && M.auth.currentUser ? { fs: M.fs, db: M.db, user: M.auth.currentUser } : null; }
+
+  root.Oferta = { iniciar, detener, iniciarSesion, cerrarSesion, mensajeError, contexto, COLECCION };
 })(typeof self !== 'undefined' ? self : this);

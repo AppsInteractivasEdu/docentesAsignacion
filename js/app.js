@@ -55,6 +55,8 @@
       });
     },
     async set(k, v) {
+      // Decisiones compartidas: además de guardarse en el navegador, se suben a Firestore si hay sesión.
+      if (k === 'overrides' && window.Sync) window.Sync.empujar(v).catch(e => { console.warn('Decisiones: no se pudieron subir a Firebase.', e); toast('No se pudieron guardar las decisiones en Firebase; quedaron en este navegador.', true); });
       if (this.modo === 'remote') {
         try {
           const r = await fetch('api/store.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: k, value: v }) });
@@ -279,6 +281,7 @@
     const ev = Object.assign({ fecha: Date.now(), usuario: S.user ? S.user.usuario : '—' }, e);
     S.log.push(ev);
     await Store.set('log', S.log);
+    if (window.Sync) window.Sync.agregarHistorial(ev);
   }
   async function snapshot(motivo) {
     S.snapshots.unshift({ fecha: Date.now(), usuario: S.user.usuario, motivo, overrides: JSON.parse(JSON.stringify(S.overrides)), config: Object.assign({}, S.config) });
@@ -416,7 +419,53 @@
       S.ofertas = filas; S.ofertaLista = true;
       Store.set('oferta27', { filas, fecha: Date.now() }).catch(() => { /* sin almacenamiento */ });
       programarOferta(cambiadas);
-    }, est => { S.ofertaEstado = est; if (S.ds) pintarVista(); });
+    }, est => {
+      S.ofertaEstado = est; if (S.ds) pintarVista();
+      if (window.Sync) {
+        if (est.modo === 'tiempo-real' && !S._syncConectado) { S._syncConectado = true; iniciarSync(); }
+        else if (est.modo === 'requiere-sesion' && S._syncConectado) { S._syncConectado = false; window.Sync.desconectar(); S.sync = null; }
+      }
+    });
+  }
+
+  /* ================================================================== */
+  /* Decisiones compartidas en Firestore (js/sync.js)                    */
+  /* ================================================================== */
+  function iniciarSync() {
+    S.sync = { modo: 'conectando', soloLocal: [] };
+    window.Sync.conectar(async (mapa, primera) => {
+      const remotas = Object.keys(mapa);
+      const local = S.overrides || {};
+      const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+      if (primera) {
+        const soloLocal = Object.keys(local).filter(k => !(k in mapa) || !igual(local[k], mapa[k]));
+        if (remotas.length) {
+          // Lo compartido manda. Lo que solo existía en este navegador se guarda aparte y se avisa.
+          if (soloLocal.length) await Store.set('overrides_local_previo', { fecha: Date.now(), overrides: local });
+          S.overrides = mapa; window.Sync.habilitar(true); S.sync.soloLocal = soloLocal;
+          await Store.set('overrides', S.overrides);
+          toast('Decisiones compartidas cargadas desde Firebase (' + remotas.length + ').' + (soloLocal.length ? ' Este navegador tenía ' + soloLocal.length + ' decisiones distintas; revise «Archivos y configuración».' : ''));
+        } else if (!Object.keys(local).length) { window.Sync.habilitar(true); }
+        else { S.sync.soloLocal = Object.keys(local); toast('Firebase aún no tiene decisiones. Las ' + S.sync.soloLocal.length + ' de este navegador se suben desde «Archivos y configuración».'); }
+        window.Sync.leerHistorial(300).then(h => { if (!h.length) return; const vistos = new Set(S.log.map(x => x.fecha + '|' + x.usuario + '|' + x.accion)); h.forEach(x => { const k = x.fecha + '|' + x.usuario + '|' + x.accion; if (!vistos.has(k)) { S.log.push(x); vistos.add(k); } }); S.log.sort((a, b) => a.fecha - b.fecha); Store.set('log', S.log); if (S.tab === 'historial') renderHistorial(); });
+      } else if (!igual(local, mapa)) {
+        S.overrides = mapa; await Store.set('overrides', S.overrides); S.cache = {}; recalcular();
+        toast('Las decisiones se actualizaron desde Firebase (cambios hechos en otro equipo).');
+      }
+      if (primera) { S.cache = {}; if (S.ds) recalcular(); }
+      if (S.tab === 'archivos') renderArchivos();
+    }, e => { S.sync = Object.assign(S.sync || { soloLocal: [] }, e); if (S.tab === 'archivos' && S.ds) renderArchivos(); });
+  }
+  function htmlSync() {
+    const s = S.sync;
+    if (!s) return '<div class="notice info" style="margin:0 0 12px">Decisiones <b>solo en este navegador</b>. Inicie sesión en la oferta 2027-I con la cuenta del Director de Departamento para compartirlas entre equipos.</div>';
+    if (s.modo === 'sin-permiso') return '<div class="notice" style="margin:0 0 12px">La cuenta de Firebase no tiene permiso para las decisiones compartidas (debe ser la del Director de Departamento). Las decisiones quedan solo en este navegador.</div>';
+    if (s.modo === 'sin-conexion') return '<div class="notice" style="margin:0 0 12px">Sin conexión con Firebase: las decisiones quedan en este navegador y se compararán al reconectar.</div>';
+    if (!s.conectado) return '<div class="notice info" style="margin:0 0 12px">Conectando con las decisiones compartidas…</div>';
+    const pend = (s.soloLocal || []).length;
+    return '<div class="notice info" style="margin:0 0 12px"><b>Decisiones compartidas por Firebase:</b> ' + (s.remotas || 0) + ' guardadas. ' + (window.Sync.activo() ? 'Los cambios se comparten en tiempo real.' : 'Los cambios de este navegador aún <b>no</b> se comparten.') +
+      (pend ? '<div style="margin-top:6px">' + (window.Sync.activo() ? 'Este navegador tenía ' + pend + ' decisiones distintas (guardadas aparte en su copia local).' : pend + ' decisiones están solo en este navegador.') + '</div>' : '') +
+      (!window.Sync.activo() && can('restaurar') ? '<div class="btn-row" style="margin-top:8px"><button class="btn primary" id="sync-subir">Subir las decisiones de este navegador a Firebase</button></div>' : '') + '</div>';
   }
   /** Reconstruye la Asignación 2027-I cuando cambia la oferta (agrupa ráfagas de cambios en un solo recálculo). */
   function programarOferta(cambiadas) {
@@ -717,8 +766,21 @@
     return out;
   }
 
+  /** Aviso visible de docentes cuya carga asignada supera el tope (solo puede ocurrir por asignaciones manuales). */
+  function alertaSobrecarga() {
+    const caja = $('#asig-alerta-carga'); if (!caja) return;
+    const max = S.config.maxHoras;
+    const exceso = S.an ? [...S.an.carga.entries()].filter(([, h]) => h > max).sort((a, b) => b[1] - a[1]) : [];
+    if (!exceso.length) { caja.innerHTML = ''; return; }
+    const nombre = id => { const p = profPorId().get(id); if (p) return p.nombre; const cs = S.an.asignados.get(id) || []; const r = cs.length ? S.an.resultados.get(cs[0]) : null; return (r && r.docenteNombre) || id; };
+    caja.innerHTML = '<div class="notice" style="margin:0 0 10px"><b>' + exceso.length + (exceso.length === 1 ? ' docente supera' : ' docentes superan') + ' el tope de ' + max + ' h:</b> ' +
+      exceso.slice(0, 12).map(([id, h]) => esc(nombre(id)) + ' (' + h + ' h)').join('; ') + (exceso.length > 12 ? ' y ' + (exceso.length - 12) + ' más' : '') +
+      '. Esto solo ocurre por asignaciones manuales; revise la hoja «Carga docente» del Excel o la pestaña «Docentes».</div>';
+  }
+
   function renderAsignacion() {
     pintarVista();
+    alertaSobrecarga();
     if (S.vista27 && !S.O && S.tab === 'asignacion') {
       const m = S.ofertaEstado && S.ofertaEstado.modo;
       const msg = m === 'requiere-sesion' ? 'Inicie sesión (botón «Iniciar sesión», arriba) con la cuenta del Director de Departamento para ver la oferta 2027-I.'
@@ -998,8 +1060,9 @@
       titulo: 'Asignar docente', ok: 'Registrar asignación',
       html: '<div><b>' + esc(p.nombre) + '</b> → ' + esc(c.asignatura) + ' (' + esc(corto(c.programa)) + ')</div>' +
         (avisos.length ? '<div class="notice" style="margin:0">' + avisos.map(esc).join('<br>') + '</div>' : '<div class="notice info" style="margin:0">El profesor acredita los requisitos verificables del perfil.</div>') +
-        '<label class="f">Motivo de la modificación (obligatorio)<textarea class="inp" name="motivo" required placeholder="Justificación académica del cambio…"></textarea></label>',
-      validar: d => (!d.motivo || d.motivo.trim().length < 5) ? 'Indique el motivo de la modificación (mínimo 5 caracteres).' : null,
+        '<label class="f">Motivo de la modificación (obligatorio)<textarea class="inp" name="motivo" required placeholder="Justificación académica del cambio…"></textarea></label>' +
+        (nueva > S.config.maxHoras ? '<label class="f" style="flex-direction:row;gap:8px;align-items:flex-start"><input type="checkbox" name="confirmaTope"> <span><b>Confirmo</b> que este docente quedará con ' + nueva + ' h, por encima del tope de ' + S.config.maxHoras + ' h, por decisión del Director del Departamento.</span></label>' : ''),
+      validar: d => (!d.motivo || d.motivo.trim().length < 5) ? 'Indique el motivo de la modificación (mínimo 5 caracteres).' : (nueva > S.config.maxHoras && !d.confirmaTope ? 'Marque la casilla para confirmar que supera el tope de horas.' : null),
     });
     if (!v) return;
     const antes = r.docenteId ? (profPorId().get(r.docenteId) || {}).nombre : 'Por designar';
@@ -1433,13 +1496,21 @@
     };
 
     // Respaldo
-    $('#backup').innerHTML = '<div class="small muted" style="margin-bottom:10px">Almacenamiento: <b>' + (Store.modo === 'indexeddb' ? 'IndexedDB del navegador' : 'localStorage (limitado)') + '</b>. Los datos se conservan al cerrar o actualizar la aplicación. Descargue respaldos periódicos para conservarlos fuera del navegador.</div>' +
+    $('#backup').innerHTML = htmlSync() + '<div class="small muted" style="margin-bottom:10px">Almacenamiento: <b>' + (Store.modo === 'indexeddb' ? 'IndexedDB del navegador' : 'localStorage (limitado)') + '</b>. Los datos se conservan al cerrar o actualizar la aplicación. Descargue respaldos periódicos para conservarlos fuera del navegador.</div>' +
       '<div class="btn-row" style="margin-bottom:12px"><button class="btn primary" id="bk-exp">Descargar respaldo (.json)</button>' +
       '<button class="btn" id="bk-perfiles" title="Vuelve a traer los perfiles docentes más recientes desde el aplicativo de perfiles-docentes, sin tocar los demás archivos cargados">⟳ Actualizar perfiles docentes (en vivo)</button>' +
       (can('restaurar') ? '<button class="btn" id="bk-imp">Restaurar desde respaldo</button><button class="btn danger" id="bk-base">Restaurar archivos base</button>' : '') + '</div>' +
       '<input type="file" id="bk-file" accept=".json" class="hidden">' +
       '<div class="small"><b>Puntos de restauración automáticos</b> (últimos ' + S.snapshots.length + ')</div><div class="file-list">' +
       (S.snapshots.slice(0, 8).map((s, i) => '<div class="file-item"><div><div>' + esc(s.motivo) + '</div><div class="meta">' + fmtF(s.fecha) + ' · ' + esc(s.usuario) + ' · ' + Object.keys(s.overrides).length + ' decisiones</div></div>' + (can('restaurar') ? '<button class="btn sm" data-snap="' + i + '">Restaurar</button>' : '') + '</div>').join('') || '<div class="muted small">Aún no hay puntos de restauración.</div>') + '</div>';
+    const bs = $('#sync-subir');
+    if (bs) bs.onclick = async () => {
+      if (!await confirmar('Subir decisiones a Firebase', 'Las ' + Object.keys(S.overrides).length + ' decisiones de este navegador pasarán a ser las compartidas: los demás equipos las verán y las que ya estén en Firebase se reemplazarán. ¿Continuar?', 'Subir')) return;
+      window.Sync.habilitar(true);
+      try { const n = await window.Sync.empujar(S.overrides); await registrar({ accion: 'Decisiones subidas a Firebase', despues: n + ' cambios' }); if (S.sync) S.sync.soloLocal = []; toast('Decisiones subidas a Firebase (' + n + ' cambios).'); }
+      catch (e) { window.Sync.habilitar(false); toast('No se pudieron subir las decisiones: ' + (e.message || e), true); }
+      renderArchivos();
+    };
     $('#bk-perfiles').onclick = async () => {
       loading(true, 'Consultando perfiles docentes…');
       await tick();

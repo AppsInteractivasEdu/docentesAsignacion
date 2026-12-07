@@ -166,6 +166,7 @@
             <label class="f" title="Buscar por profesor, programa o asignatura">Buscar<input class="inp" id="f-q" type="search" placeholder="Profesor, programa o asignatura…"></label>
             <div class="f" style="justify-content:flex-end"><button class="btn" id="btn-limpiar-filtros" type="button" title="Restablecer todos los filtros">✕ Borrar filtros</button></div>
           </div>
+          <div id="asig-alerta-carga"></div>
           <div class="toolbar">
             <span class="muted small" id="asig-count"></span>
             <div class="btn-row" data-downloads></div>
@@ -434,6 +435,7 @@
   <script src="js/reportes.js"></script>
   <script src="scripts/perfiles_firebase.js"></script>
   <script src="js/oferta.js"></script>
+  <script src="js/sync.js"></script>
   <!-- Perfiles docentes EN VIVO desde Firestore (perfilesPublicos, lectura pública): sin esto, app.js usa solo lo que trae data/datos_base.js (congelado desde la última vez que se corrió generar.js). -->
   <script src="data/datos_base.js"></script>
   <script src="data/historico_2026II.js"></script>
