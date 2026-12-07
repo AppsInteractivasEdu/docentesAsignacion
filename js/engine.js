@@ -488,6 +488,16 @@
     [
       { programa: 'Licenciatura en Educación Infantil', plan: 'Plan anterior', asignatura: 'Historia de la Educación y la Pedagogía',
         perfilPrograma: 'Licenciatura en Educación Infantil', perfil: 'Historia de la Educación y la Praxis Pedagógica', motivo: MOTIVO_HISTORIA },
+      // Literatura a Distancia no tiene documento de perfiles propio: usa los de la presencial (ya lo hace con
+      // 12 de sus asignaturas). Estas 4 no coincidían por la redacción del nombre.
+      { programa: 'Licenciatura en Literatura y Lengua Castellana (Distancia)', plan: 'Plan de transición', asignatura: 'Historia de la Educación y Praxis Pedagógica',
+        perfilPrograma: 'Licenciatura en Literatura y Lengua Castellana', perfil: 'Historia de la Educación y la Pedagogía', motivo: MOTIVO_HISTORIA + ', con el perfil de la presencial' },
+      { programa: 'Licenciatura en Literatura y Lengua Castellana (Distancia)', plan: 'Plan de transición', asignatura: 'Práctica Pedagógica Investigativa II',
+        perfilPrograma: 'Licenciatura en Literatura y Lengua Castellana', perfil: 'Práctica Pedagógica e Investigativa II', motivo: 'perfil de la presencial (mismo nivel de práctica)' },
+      { programa: 'Licenciatura en Literatura y Lengua Castellana (Distancia)', plan: 'Plan de transición', asignatura: 'Práctica Pedagógica Investigativa IV',
+        perfilPrograma: 'Licenciatura en Literatura y Lengua Castellana', perfil: 'Práctica Pedagógica e Investigativa IV', motivo: 'perfil de la presencial (mismo nivel de práctica)' },
+      { programa: 'Licenciatura en Literatura y Lengua Castellana (Distancia)', plan: 'Plan de transición', asignatura: 'Práctica Pedagógica Investigativa VI',
+        perfilPrograma: 'Licenciatura en Literatura y Lengua Castellana', perfil: 'Práctica Profesional –VI', motivo: 'perfil de la presencial (práctica final)' },
       { programa: 'Licenciatura en Artes', plan: 'Plan de transición', asignatura: 'Didáctica de las Artes Plásticas y Visuales',
         perfilPrograma: 'Licenciatura en Artes', perfil: 'Didáctica de las Artes Plásticas', motivo: 'misma didáctica con otra denominación' },
       { programa: 'Licenciatura en Química', plan: 'Plan de transición', asignatura: 'Didáctica de la Química I',
