@@ -799,7 +799,7 @@
     const nombre = id => { const p = profPorId().get(id); if (p) return p.nombre; const cs = S.an.asignados.get(id) || []; const r = cs.length ? S.an.resultados.get(cs[0]) : null; return (r && r.docenteNombre) || id; };
     caja.innerHTML = '<div class="notice" style="margin:0 0 10px"><b>' + exceso.length + (exceso.length === 1 ? ' docente supera' : ' docentes superan') + ' el tope de ' + max + ' h:</b> ' +
       exceso.slice(0, 12).map(([id, h]) => esc(nombre(id)) + ' (' + h + ' h)').join('; ') + (exceso.length > 12 ? ' y ' + (exceso.length - 12) + ' más' : '') +
-      '. Esto solo ocurre por asignaciones manuales; revise la hoja «Carga docente» del Excel o la pestaña «Docentes».</div>';
+      '. Ocurre por asignaciones manuales o por prácticas (PPI / Práctica Profesional) cuya carga propia supera el tope y se proponen por progresión; revise la hoja «Carga docente» del Excel o la pestaña «Docentes».</div>';
   }
 
   function renderAsignacion() {
@@ -822,7 +822,7 @@
     const meta = f => esc(f.plan) + (f.semestre !== '' ? ' · Sem. ' + esc(f.semestre) : '') + ' · ' +
       (f.repartoDocentes > 1 ? esc(f.creditosAsignatura) + ' cr. repartidos · ' + esc(f.horas) + ' h por docente' : esc(f.creditos) + ' cr. · ' + esc(f.horas) + ' h');
     const man = f => f.esContinuidad ? ' <span class="tag warn" title="Seleccionado por continuidad desde 2026-II">continuidad</span>' : (f.manual === 'Sí' ? ' <span class="tag warn">manual</span>' : '');
-    const tope = f => f.superaTope ? ' <span class="tag warn" title="Solo asignación manual por el Director de Departamento">supera tope: ' + esc(f.horas) + ' h por docente</span>' : '';
+    const tope = f => f.superaTope ? ' <span class="tag warn" title="' + (f.superaTopeProgresion ? 'Se propone por progresión aunque supera el tope: el Departamento designa para esta práctica docentes que pueden recibir más de ' + S.config.maxHoras + ' h' : 'Solo asignación manual por el Director de Departamento') + '">supera tope: ' + esc(f.horas) + ' h por docente</span>' : '';
     const rev = f => (f.grupoTxt ? ' <span class="tag grupo" title="' + esc(f.acuerdo) + '">' + esc(f.grupoTxt) + (f.slotsTotal > 1 ? ' · ' + f.slotsTotal + ' docentes' : '') + '</span>' : '') + tope(f) + (f.revision ? ' <span class="tag warn" title="' + esc(f.revision) + '">revisar clasificación</span>' : '');
     const docHtml = f => f.docenteEsHtml ? f.docente : esc(f.docente);
     const h7 = !!(S.fuentes && S.fuentes.historico7);

@@ -1266,18 +1266,24 @@
           f.bloqueos.push({ id: x.id, nombre: (profPorId.get(x.id) || x).nombre, t: 'progresión', motivo: 'en 2026-II acompañó el grupo ' + (x.grupo || 'sin número') + ' y este es el grupo ' + c.grupo });
         });
       }
+      // Práctica (PPI / Práctica Profesional) cuya carga propia supera el tope: el Departamento designa
+      // para ellas docentes que sí pueden recibir más de 8 h. Se CONSERVA la progresión y se propone
+      // al docente del nivel anterior, ignorando el tope, pero se deja constancia de que lo supera.
+      const topePPI = h > cfg.maxHoras && esPPIReal(c);
       if (h > cfg.maxHoras) {
         r.excedeTope = true;
-        // Práctica final repartida que aun así supera el tope: no se propone sola, pero quien venía en
-        // el nivel anterior queda a la vista para que el Director lo seleccione a mano.
-        if (pasada === 1 && (c.repartoDocentes > 1 || enCiclo(c))) preferidos(c).forEach(o => {
-          const prof = profPorId.get(o.id);
-          f.bloqueos.push({ id: o.id, nombre: prof ? prof.nombre : o.h.nombre, t: o.t, motivo: 'superaría el límite máximo de ' + horasMax + ' horas de carga académica total en la Universidad del Magdalena (' + (cargaTot(o.id) + h) + ' h proyectadas)' });
-        });
-        return;
+        if (topePPI) r.excedeTopeProg = true;
+        if (!topePPI || pasada === 2) {
+          // Sin antecedente de progresión que conservar: no se propone sola.
+          if (pasada === 1 && c.repartoDocentes > 1) preferidos(c).forEach(o => {
+            const prof = profPorId.get(o.id);
+            f.bloqueos.push({ id: o.id, nombre: prof ? prof.nombre : o.h.nombre, t: o.t, motivo: 'superaría el límite máximo de ' + horasMax + ' horas de carga académica total en la Universidad del Magdalena (' + (cargaTot(o.id) + h) + ' h proyectadas)' });
+          });
+          return;
+        }
       }
       const ppi = esPPIReal(c);
-      const cabe = x => cargaTot(x.id) + h <= cfg.maxHoras;
+      const cabe = x => topePPI || cargaTot(x.id) + h <= cfg.maxHoras;
       let elegible = null;
       let sinFicha = null; // mejor candidato de continuidad/progresión sin ficha en la base, como respaldo
       let sinFichaRepetido = null; // ídem, pero ya propuesto en otro grupo de esta misma asignatura
@@ -1291,7 +1297,7 @@
           // perfil, así que no se le puede exigir su cumplimiento. Se guarda como respaldo — solo se usa
           // si ningún otro candidato verificable queda disponible para esta asignatura — y de todas
           // formas respeta el tope de horas institucional.
-          if (cargaTot(o.id) + h <= cfg.maxHoras) {
+          if (topePPI || cargaTot(o.id) + h <= cfg.maxHoras) {
             if (!hermanoYaTiene(c, o.id)) { if (!sinFicha) sinFicha = { id: o.id, nombre: nom, t: o.t, h: o.h }; }
             else if (!sinFichaRepetido) sinFichaRepetido = { id: o.id, nombre: nom, t: o.t, h: o.h };
           }
@@ -1509,6 +1515,7 @@
       if (r.alternativas.length) just.push('Alternativas en orden de pertinencia: ' + r.alternativas.map((a, i) => (i + 1) + ') ' + a.nombre + ' (' + a.score + (a.tier < 3 ? ', validar' : '') + (a.carga + r.horas > cfg.maxHoras ? ', sin disponibilidad: ' + a.carga + ' h asignadas' : '') + ')').join('; ') + '. El orden considera la disponibilidad de carga: un profesor con mayor puntaje pudo quedar asignado a otra asignatura con menos candidatos idóneos' + '.');
       r.observaciones.unshift(...just);
       const obsF7 = [];
+      if (r.excedeTopeProg) obsF7.push('SUPERA EL TOPE DE ' + cfg.maxHoras + ' h: esta práctica pesa ' + r.horas + ' h' + (c.repartoDocentes > 1 ? ' por docente' : '') + ' y se propone igualmente por progresión del nivel anterior, porque el Departamento designa para ella docentes que pueden recibir más de ' + cfg.maxHoras + ' h. Carga total proyectada del docente: ' + f.cargaTotal + ' h.');
       if (f.tipo === 'continuidad' && ev.tier === 3) obsF7.push('Se propone continuidad desde 2026-II por cumplimiento verificado del perfil requerido.');
       if (f.tipo === 'progresión' && ev.tier === 3) obsF7.push('Se propone progresión de PPI ' + ROMANO(f.nivelOrigen) + ' a PPI ' + ROMANO(f.nivelDestino) + ', con verificación satisfactoria del perfil de destino.');
       if (f.tipo === 'progresión' && enCiclo(c) && c.grupo && hist.some(x => x.id === prof.id && x.progN === progN(c.programa) && x.nivel === f.nivelOrigen && Number(x.grupo) === c.grupo)) obsF7.push('Sigue con el grupo ' + c.grupo + ', que acompañó en PPI ' + ROMANO(f.nivelOrigen) + ' en 2026-II (cada docente permanece dos semestres con su grupo).');
@@ -1558,7 +1565,8 @@
         creditos: c.repartoDocentes > 1 ? Math.round(c.creditos / c.repartoDocentes * 10) / 10 : c.creditos,
         creditosAsignatura: c.creditos,
         repartoDocentes: c.repartoDocentes || 1,
-        superaTope: c.repartoDocentes > 1 && r.horas > analisis.config.maxHoras,
+        superaTope: r.horas > analisis.config.maxHoras && (c.repartoDocentes > 1 || !!r.excedeTope),
+        superaTopeProgresion: !!r.excedeTopeProg,
         horas: r.horas,
         componenteOficial: c.componenteOficial,
         perfilAsociado: perfil ? perfil.titulo + (c.perfilMatch === 'equivalente' ? ' (equivalencia)' : '') : '',
@@ -1646,7 +1654,9 @@
     const malPend = filas.filter(x => (!x.c.perfilId && x.r.estado !== EST.SINP && !x.r.manual) || (!x.r.docenteId && ![EST.PEND, EST.SINP].includes(x.r.estado)));
     ok('Asignaturas sin perfil o sin docente idóneo figuran como pendientes', !malPend.length, malPend.length ? malPend.length + ' casos.' : 'Sin perfil: ' + filas.filter(x => x.r.estado === EST.SINP).length + '; pendientes por designar: ' + filas.filter(x => x.r.estado === EST.PEND).length + '.');
     // 7. carga
-    const exceso = [...analisis.carga.entries()].filter(([d, h]) => h > analisis.config.maxHoras);
+    // Los docentes con una práctica cuya carga propia supera el tope (progresión autorizada por el Departamento) no se cuentan como falla.
+    const porPractica = new Set(filas.filter(x => x.r.excedeTopeProg && x.r.docenteId).map(x => x.r.docenteId));
+    const exceso = [...analisis.carga.entries()].filter(([d, h]) => h > analisis.config.maxHoras && !porPractica.has(d));
     ok('Ningún docente supera el tope de ' + analisis.config.maxHoras + ' h', !exceso.length, exceso.length ? exceso.length + ' docentes exceden el tope (asignaciones manuales).' : analisis.carga.size + ' docentes con carga asignada.');
     // 8. duplicados
     ok('No hay asignaturas duplicadas en los planes', !(extra.duplicados || []).length, (extra.duplicados || []).length + ' filas duplicadas omitidas.');
@@ -1661,7 +1671,7 @@
     ok('Toda propuesta automática tiene pregrado afín con la asignatura (criterio previo)', !preMal.length, preMal.length ? preMal.length + ' propuestas automáticas sin pregrado afín.' : 'Sin excepciones: los docentes con pregrado no afín solo quedan para revisión del Director.');
     const contMal = filas.filter(x => x.r.f7 && ['continuidad', 'progresión'].includes(x.r.f7.tipo) && (!x.r.ev || x.r.ev.tier !== 3));
     ok('Las continuidades y progresiones están sustentadas en cumplimiento verificado del perfil', !contMal.length, contMal.length ? contMal.length + ' casos sin cumplimiento verificado (asignaciones manuales).' : 'Todas verifican pregrado, posgrado, experiencia y hoja de vida.');
-    const cargaMal = filas.filter(x => x.r.f7 && x.r.f7.cargaTotal != null && x.r.f7.cargaTotal > analisis.config.maxHoras);
+    const cargaMal = filas.filter(x => x.r.f7 && x.r.f7.cargaTotal != null && x.r.f7.cargaTotal > analisis.config.maxHoras && !porPractica.has(x.r.docenteId));
     ok('Ninguna propuesta supera el tope de ' + analisis.config.maxHoras + ' h de carga total institucional', !cargaMal.length, cargaMal.length ? cargaMal.length + ' asignaciones superan el tope considerando la carga de otras unidades.' : 'Carga total (propuesta + otras unidades cargadas) dentro del tope.');
     const alertas = ds.perfiles.filter(p => p.alertas.length);
     ok('Documentos de perfiles completos', !alertas.length, alertas.length + ' perfiles con secciones faltantes o inconsistentes: ' + alertas.map(p => p.programa.replace('Licenciatura en ', '') + ' – ' + p.titulo).join('; '), 'Revisar');
