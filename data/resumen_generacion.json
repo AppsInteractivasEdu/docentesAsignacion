@@ -1,5 +1,5 @@
 {
- "fecha": "2026-12-02T22:48:15.535Z",
+ "fecha": "2026-12-09T22:20:10.567Z",
  "stats": {
   "programas": 11,
   "total": 357,
@@ -9,17 +9,17 @@
    "Práctica Pedagógica Investigativa": 128
   },
   "porEstado": {
-   "Asignación propuesta": 280,
+   "Asignación propuesta": 293,
    "Asignación aprobada": 0,
-   "Pendiente por designar": 27,
-   "Perfil no disponible": 18,
-   "Pendiente de validación": 26,
+   "Pendiente por designar": 28,
+   "Perfil no disponible": 2,
+   "Pendiente de validación": 27,
    "Pendiente de validación documental": 0,
-   "Pendiente de autorización del Director": 6
+   "Pendiente de autorización del Director": 7
   },
-  "conDocente": 306,
-  "pendientes": 27,
-  "sinPerfil": 18,
+  "conDocente": 320,
+  "pendientes": 28,
+  "sinPerfil": 2,
   "pctAprobadas": 0,
   "porPrograma": [
    {
@@ -28,14 +28,14 @@
     "Pedagógico": 14,
     "Didáctica de las Disciplinas": 8,
     "Práctica Pedagógica Investigativa": 11,
-    "Asignación propuesta": 15,
+    "Asignación propuesta": 16,
     "Asignación aprobada": 0,
     "Pendiente por designar": 2,
-    "Perfil no disponible": 3,
+    "Perfil no disponible": 1,
     "Pendiente de validación": 10,
     "Pendiente de validación documental": 0,
-    "Pendiente de autorización del Director": 3,
-    "conDocente": 25
+    "Pendiente de autorización del Director": 4,
+    "conDocente": 26
    },
    {
     "programa": "Licenciatura en Ciencias Naturales y Educación Ambiental",
@@ -43,14 +43,14 @@
     "Pedagógico": 14,
     "Didáctica de las Disciplinas": 8,
     "Práctica Pedagógica Investigativa": 12,
-    "Asignación propuesta": 30,
+    "Asignación propuesta": 31,
     "Asignación aprobada": 0,
     "Pendiente por designar": 2,
-    "Perfil no disponible": 1,
+    "Perfil no disponible": 0,
     "Pendiente de validación": 1,
     "Pendiente de validación documental": 0,
     "Pendiente de autorización del Director": 0,
-    "conDocente": 31
+    "conDocente": 32
    },
    {
     "programa": "Licenciatura en Educación Campesina y Rural",
@@ -58,14 +58,14 @@
     "Pedagógico": 19,
     "Didáctica de las Disciplinas": 8,
     "Práctica Pedagógica Investigativa": 12,
-    "Asignación propuesta": 35,
+    "Asignación propuesta": 36,
     "Asignación aprobada": 0,
     "Pendiente por designar": 2,
-    "Perfil no disponible": 1,
+    "Perfil no disponible": 0,
     "Pendiente de validación": 1,
     "Pendiente de validación documental": 0,
     "Pendiente de autorización del Director": 0,
-    "conDocente": 36
+    "conDocente": 37
    },
    {
     "programa": "Licenciatura en Educación Infantil",
@@ -73,14 +73,14 @@
     "Pedagógico": 12,
     "Didáctica de las Disciplinas": 5,
     "Práctica Pedagógica Investigativa": 12,
-    "Asignación propuesta": 20,
+    "Asignación propuesta": 21,
     "Asignación aprobada": 0,
     "Pendiente por designar": 3,
-    "Perfil no disponible": 1,
+    "Perfil no disponible": 0,
     "Pendiente de validación": 5,
     "Pendiente de validación documental": 0,
     "Pendiente de autorización del Director": 0,
-    "conDocente": 25
+    "conDocente": 26
    },
    {
     "programa": "Licenciatura en Etnoeducación",
@@ -88,14 +88,14 @@
     "Pedagógico": 14,
     "Didáctica de las Disciplinas": 7,
     "Práctica Pedagógica Investigativa": 12,
-    "Asignación propuesta": 28,
+    "Asignación propuesta": 29,
     "Asignación aprobada": 0,
     "Pendiente por designar": 2,
-    "Perfil no disponible": 1,
+    "Perfil no disponible": 0,
     "Pendiente de validación": 1,
     "Pendiente de validación documental": 0,
     "Pendiente de autorización del Director": 1,
-    "conDocente": 29
+    "conDocente": 30
    },
    {
     "programa": "Licenciatura en Lenguas Extranjeras con Énfasis en Inglés",
@@ -103,14 +103,14 @@
     "Pedagógico": 14,
     "Didáctica de las Disciplinas": 7,
     "Práctica Pedagógica Investigativa": 15,
-    "Asignación propuesta": 33,
+    "Asignación propuesta": 34,
     "Asignación aprobada": 0,
     "Pendiente por designar": 2,
-    "Perfil no disponible": 1,
+    "Perfil no disponible": 0,
     "Pendiente de validación": 0,
     "Pendiente de validación documental": 0,
     "Pendiente de autorización del Director": 0,
-    "conDocente": 33
+    "conDocente": 34
    },
    {
     "programa": "Licenciatura en Literatura y Lengua Castellana",
@@ -118,14 +118,14 @@
     "Pedagógico": 16,
     "Didáctica de las Disciplinas": 10,
     "Práctica Pedagógica Investigativa": 12,
-    "Asignación propuesta": 28,
+    "Asignación propuesta": 29,
     "Asignación aprobada": 0,
     "Pendiente por designar": 8,
-    "Perfil no disponible": 2,
+    "Perfil no disponible": 1,
     "Pendiente de validación": 0,
     "Pendiente de validación documental": 0,
     "Pendiente de autorización del Director": 0,
-    "conDocente": 28
+    "conDocente": 29
    },
    {
     "programa": "Licenciatura en Literatura y Lengua Castellana (Distancia)",
@@ -133,14 +133,14 @@
     "Pedagógico": 7,
     "Didáctica de las Disciplinas": 4,
     "Práctica Pedagógica Investigativa": 6,
-    "Asignación propuesta": 12,
+    "Asignación propuesta": 15,
     "Asignación aprobada": 0,
-    "Pendiente por designar": 0,
-    "Perfil no disponible": 4,
+    "Pendiente por designar": 1,
+    "Perfil no disponible": 0,
     "Pendiente de validación": 1,
     "Pendiente de validación documental": 0,
     "Pendiente de autorización del Director": 0,
-    "conDocente": 13
+    "conDocente": 16
    },
    {
     "programa": "Licenciatura en Matemáticas",
@@ -148,14 +148,14 @@
     "Pedagógico": 14,
     "Didáctica de las Disciplinas": 9,
     "Práctica Pedagógica Investigativa": 12,
-    "Asignación propuesta": 30,
+    "Asignación propuesta": 31,
     "Asignación aprobada": 0,
     "Pendiente por designar": 2,
-    "Perfil no disponible": 1,
+    "Perfil no disponible": 0,
     "Pendiente de validación": 2,
     "Pendiente de validación documental": 0,
     "Pendiente de autorización del Director": 0,
-    "conDocente": 32
+    "conDocente": 33
    },
    {
     "programa": "Licenciatura en Química",
@@ -163,14 +163,14 @@
     "Pedagógico": 14,
     "Didáctica de las Disciplinas": 7,
     "Práctica Pedagógica Investigativa": 12,
-    "Asignación propuesta": 25,
+    "Asignación propuesta": 28,
     "Asignación aprobada": 0,
     "Pendiente por designar": 2,
-    "Perfil no disponible": 2,
-    "Pendiente de validación": 3,
+    "Perfil no disponible": 0,
+    "Pendiente de validación": 2,
     "Pendiente de validación documental": 0,
     "Pendiente de autorización del Director": 1,
-    "conDocente": 28
+    "conDocente": 30
    },
    {
     "programa": "Licenciatura en Tecnología",
@@ -178,17 +178,17 @@
     "Pedagógico": 12,
     "Didáctica de las Disciplinas": 6,
     "Práctica Pedagógica Investigativa": 12,
-    "Asignación propuesta": 24,
+    "Asignación propuesta": 23,
     "Asignación aprobada": 0,
     "Pendiente por designar": 2,
-    "Perfil no disponible": 1,
-    "Pendiente de validación": 2,
+    "Perfil no disponible": 0,
+    "Pendiente de validación": 4,
     "Pendiente de validación documental": 0,
     "Pendiente de autorización del Director": 1,
-    "conDocente": 26
+    "conDocente": 27
    }
   ],
-  "docentes": 143
+  "docentes": 149
  },
  "qa": [
   {
@@ -204,7 +204,7 @@
   {
    "nombre": "Los perfiles utilizados corresponden al programa y a la asignatura",
    "estado": "Revisar",
-   "detalle": "13 perfiles de otro programa. 18 asociaciones por equivalencia de denominación señaladas para validación."
+   "detalle": "17 perfiles de otro programa. 18 asociaciones por equivalencia de denominación señaladas para validación."
   },
   {
    "nombre": "Los profesores con estado \"Asignación propuesta\" acreditan los requisitos obligatorios verificables",
@@ -224,12 +224,12 @@
   {
    "nombre": "Asignaturas sin perfil o sin docente idóneo figuran como pendientes",
    "estado": "Revisar",
-   "detalle": "6 casos."
+   "detalle": "7 casos."
   },
   {
    "nombre": "Ningún docente supera el tope de 8 h",
    "estado": "Cumple",
-   "detalle": "143 docentes con carga asignada."
+   "detalle": "149 docentes con carga asignada."
   },
   {
    "nombre": "No hay asignaturas duplicadas en los planes",
@@ -292,7 +292,7 @@
    "detalle": "Licenciatura en Artes · 22 perfiles (Firestore: perfilesPublicos)",
    "filas": 22,
    "tamano": 99949,
-   "cargado": "2026-12-02T22:48:15.535Z",
+   "cargado": "2026-12-09T22:20:10.567Z",
    "huella": "272fe56d90bcfbe6"
   },
   {
@@ -301,7 +301,7 @@
    "detalle": "Licenciatura en Ciencias Naturales y Educación Ambiental · 22 perfiles (Firestore: perfilesPublicos)",
    "filas": 22,
    "tamano": 106848,
-   "cargado": "2026-12-02T22:48:15.535Z",
+   "cargado": "2026-12-09T22:20:10.567Z",
    "huella": "db5bbda8db422e19"
   },
   {
@@ -310,7 +310,7 @@
    "detalle": "Licenciatura en Educación Campesina y Rural · 32 perfiles (Firestore: perfilesPublicos)",
    "filas": 32,
    "tamano": 101994,
-   "cargado": "2026-12-02T22:48:15.535Z",
+   "cargado": "2026-12-09T22:20:10.567Z",
    "huella": "d5e8e1b41c0c7409"
   },
   {
@@ -319,7 +319,7 @@
    "detalle": "Licenciatura en Educación Infantil · 21 perfiles (Firestore: perfilesPublicos)",
    "filas": 21,
    "tamano": 107989,
-   "cargado": "2026-12-02T22:48:15.535Z",
+   "cargado": "2026-12-09T22:20:10.567Z",
    "huella": "46cf5e7a6cdc80d5"
   },
   {
@@ -328,7 +328,7 @@
    "detalle": "Licenciatura en Etnoeducación · 24 perfiles (Firestore: perfilesPublicos)",
    "filas": 24,
    "tamano": 105155,
-   "cargado": "2026-12-02T22:48:15.535Z",
+   "cargado": "2026-12-09T22:20:10.567Z",
    "huella": "777b998a180440a8"
   },
   {
@@ -337,7 +337,7 @@
    "detalle": "Licenciatura en Lenguas Extranjeras con Énfasis en Inglés · 28 perfiles (Firestore: perfilesPublicos)",
    "filas": 28,
    "tamano": 107020,
-   "cargado": "2026-12-02T22:48:15.535Z",
+   "cargado": "2026-12-09T22:20:10.567Z",
    "huella": "48c5d842608dc02c"
   },
   {
@@ -346,7 +346,7 @@
    "detalle": "Licenciatura en Literatura y Lengua Castellana · 26 perfiles (Firestore: perfilesPublicos)",
    "filas": 26,
    "tamano": 87423,
-   "cargado": "2026-12-02T22:48:15.535Z",
+   "cargado": "2026-12-09T22:20:10.567Z",
    "huella": "7d84282033d31f78"
   },
   {
@@ -355,7 +355,7 @@
    "detalle": "Licenciatura en Matemáticas · 27 perfiles (Firestore: perfilesPublicos)",
    "filas": 27,
    "tamano": 85891,
-   "cargado": "2026-12-02T22:48:15.535Z",
+   "cargado": "2026-12-09T22:20:10.567Z",
    "huella": "48193fe930ad55e3"
   },
   {
@@ -364,7 +364,7 @@
    "detalle": "Licenciatura en Química · 23 perfiles (Firestore: perfilesPublicos)",
    "filas": 23,
    "tamano": 75815,
-   "cargado": "2026-12-02T22:48:15.535Z",
+   "cargado": "2026-12-09T22:20:10.567Z",
    "huella": "21bf569b660e9991"
   },
   {
@@ -373,26 +373,26 @@
    "detalle": "Licenciatura en Tecnología · 19 perfiles (Firestore: perfilesPublicos)",
    "filas": 19,
    "tamano": 67996,
-   "cargado": "2026-12-02T22:48:15.535Z",
+   "cargado": "2026-12-09T22:20:10.567Z",
    "huella": "94c36085e75d9350"
   },
   {
    "tipo": "Profesores – experiencia (BDC)",
-   "nombre": "GENERAL DETALLE EXPERIENCIA 02_dic_2026.xlsx",
-   "detalle": "hoja \"Report\" · 69864 registros · 3049 personas",
-   "filas": 69864,
-   "tamano": 4346726,
-   "cargado": "2026-12-02T22:48:15.535Z",
-   "huella": "011d40bb2dfd4ced"
+   "nombre": "GENERAL DETALLE EXPERIENCIA.xlsx",
+   "detalle": "hoja \"Report\" · 73909 registros · 3099 personas",
+   "filas": 73909,
+   "tamano": 4568678,
+   "cargado": "2026-12-09T22:20:10.567Z",
+   "huella": "72225a8d14bca823"
   },
   {
    "tipo": "Profesores – formación académica",
-   "nombre": "FORMACI_N ACAD_MICA 02_dic_2026.xlsx",
-   "detalle": "hoja \"Report\" · 9345 títulos · 3053 personas",
-   "filas": 3053,
-   "tamano": 1482068,
-   "cargado": "2026-12-02T22:48:15.535Z",
-   "huella": "6838891820ce2f06"
+   "nombre": "FORMACI_N ACAD_MICA.xlsx",
+   "detalle": "hoja \"Report\" · 9531 títulos · 3103 personas",
+   "filas": 3103,
+   "tamano": 1310308,
+   "cargado": "2026-12-09T22:20:10.567Z",
+   "huella": "667fc3ad698069b8"
   }
  ]
 }

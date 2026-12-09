@@ -327,8 +327,8 @@
      no aparecían en el buscador ni en la pestaña «Docentes». Solo se reemplaza una base que sea copia de
      una base publicada; si el usuario cargó su propio archivo, no se toca. Las decisiones no se tocan. */
   // BDC del 7 y del 19 de noviembre: por huella y por nombre de archivo (el registro de archivos puede no estar guardado).
-  const BASES_PROF_ANTERIORES = new Set(['ffb6c88672bc6ec7', 'b146a050c15b2ae0', '289bc4dbcd5d64e8', '354c29172cc8e02b']);
-  const NOMBRES_PROF_ANTERIORES = new Set(['Formación académica.xlsx', 'General Detalla Experiencia.xlsx', 'FORMACION ACADEMICA.xlsx', 'BDC ACTUALIZADA NOV 19.xlsx'].map(n => E.norm(n)));
+  const BASES_PROF_ANTERIORES = new Set(['ffb6c88672bc6ec7', 'b146a050c15b2ae0', '289bc4dbcd5d64e8', '354c29172cc8e02b', '011d40bb2dfd4ced', '6838891820ce2f06']);
+  const NOMBRES_PROF_ANTERIORES = new Set(['Formación académica.xlsx', 'General Detalla Experiencia.xlsx', 'FORMACION ACADEMICA.xlsx', 'BDC ACTUALIZADA NOV 19.xlsx', 'GENERAL DETALLE EXPERIENCIA 02_dic_2026.xlsx', 'FORMACI_N ACAD_MICA 02_dic_2026.xlsx'].map(n => E.norm(n)));
   const CLAVES_PROF = [['formacion', 'Profesores – formación académica'], ['experiencia', 'Profesores – experiencia']];
   const archivoBase = tipo => ((window.DATOS_BASE || {}).archivos || []).find(a => a.tipo.indexOf(tipo) === 0);
   /** Copia de los datos base publicados, marcando qué base de profesores contiene (para poder actualizarla después). */
