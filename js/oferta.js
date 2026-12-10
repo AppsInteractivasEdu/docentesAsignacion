@@ -9,7 +9,7 @@
  * viaja a Firebase Authentication; esta aplicación no la guarda.
  *
  * Cada fila entregada: { id, programaId, nombrePrograma, acuerdo, plan, asignatura, creditos,
- *   componente, orden, grupos (null = sin definir, 0 = SIN OFERTAR, 1..10),
+ *   componente, orden, grupos (null = sin definir, 0 = SIN OFERTAR, 1..15),
  *   estudiantes (null, o lista paralela a los grupos: cada entrada null o 0..50),
  *   subgrupos (null, o lista paralela a los grupos: cada entrada null o { mismoDocente, lista:[{nombre,estudiantes}] } —
  *     reparto de ese grupo entre varios docentes, p. ej. Práctica Profesional),

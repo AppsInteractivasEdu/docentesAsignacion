@@ -1748,7 +1748,7 @@
         }
         if (!clSinBase) { sinCruce.push(o); return; }
       }
-      const n = Math.min(10, Math.floor(Number(o.grupos)));
+      const n = Math.min(15, Math.floor(Number(o.grupos)));
       for (let g = 1; g <= n; g++) {
         // Un grupo puede repartirse en varios subgrupos por docente (p. ej. Práctica Profesional con
         // dos docentes): `subgrupos[g-1]` = { mismoDocente, lista:[{nombre,estudiantes}, ...] }. Si hay

@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Generación de reportes Excel (ExcelJS) – compartido por la aplicación web y el script de generación.
  */
 (function (root, factory) {
@@ -500,7 +500,7 @@
         delProg.filter(o => o.acuerdo === a.acuerdo && o.plan === a.plan)
           .sort((x, y) => (x.orden || 0) - (y.orden || 0))
           .forEach(o => {
-            const n = Math.min(10, Math.floor(Number(o.grupos)));
+            const n = Math.min(15, Math.floor(Number(o.grupos)));
             for (let g = 1; g <= n; g++) {
               const est = o.estudiantes && o.estudiantes[g - 1] != null && o.estudiantes[g - 1] !== '' ? Number(o.estudiantes[g - 1]) : '';
               const doc = (docentes && docentes.get(o.id + '|' + g)) || '';
