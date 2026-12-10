@@ -1276,7 +1276,13 @@
   // Asignación propuesta por el sistema, sin decisión manual ni aprobación del Director: es la única que se puede quitar desde «Docentes».
   const esAutomatica = cid => { const r = S.an.resultados.get(cid), o = S.overrides[cid] || {}; return !!r && !r.manual && !r.aprobado && !o.docenteId && !o.aprobado; };
   const nombreCurso = c => c.asignatura + (c.grupo ? ' (grupo ' + c.grupo + ' de ' + c.gruposTotal + (c.slotsTotal > 1 ? ', ' + (c.slotNombre || 'Docente ' + c.slot) : '') + ')' : '');
-  const botonQuitar = cid => (can('editar') && esAutomatica(cid)) ? ' <button type="button" class="btn sm" data-quitar="' + cid + '" title="Quitar esta asignatura al docente (queda «Por designar»)">Quitar</button>' : '';
+  // Tipo de decisión vigente sobre la asignatura (para avisar al quitarla): 'aprobada' | 'manual' | 'automática'.
+  const tipoAsignacion = cid => { const r = S.an.resultados.get(cid), o = S.overrides[cid] || {}; return (r && r.aprobado) || o.aprobado ? 'aprobada' : (r && r.manual) || o.docenteId ? 'manual' : 'automática'; };
+  const botonQuitar = cid => {
+    if (!can('editar')) return '';
+    const t = tipoAsignacion(cid);
+    return ' <span class="tag ' + (t === 'automática' ? '' : 'warn') + '" style="margin-left:4px">' + (t === 'automática' ? 'automática' : t === 'aprobada' ? 'aprobada' : 'asignada a mano') + '</span> <button type="button" class="btn sm" data-quitar="' + cid + '" title="Quitar esta asignatura al docente (queda «Por designar»)">Quitar</button>';
+  };
   const barraQuitar = cursos => {
     const n = cursos.filter(c => c && esAutomatica(c.id)).length;
     return (can('editar') && n > 1) ? '<div style="margin:8px 0"><button type="button" class="btn danger sm" data-quitar-todas>Quitar todas las automáticas (' + n + ')</button> <span class="small muted">No toca las aprobadas ni las asignadas a mano.</span></div>' : '';
@@ -1292,14 +1298,16 @@
   /** Quita al docente asignaturas que el sistema le propuso: cada una queda «Por designar» (libera su carga), con motivo, historial y guardado compartido. */
   async function quitarAsignaciones(docId, docNombre, ids) {
     if (!can('editar')) return;
-    ids = ids.filter(esAutomatica);
-    if (!ids.length) { toast('No hay asignaturas automáticas para quitar.', true); return verDocente(docId); }
+    ids = ids.filter(cid => S.an.resultados.get(cid) && cursoPorId().get(cid));
+    if (!ids.length) { toast('No hay asignaturas para quitar.', true); return verDocente(docId); }
     const cursos = ids.map(cid => cursoPorId().get(cid));
     const horas = ids.reduce((s, cid) => s + (S.an.resultados.get(cid).horas || 0), 0);
+    const decididas = ids.filter(cid => tipoAsignacion(cid) !== 'automática');
     const v = await modal({
       titulo: ids.length > 1 ? 'Quitar ' + ids.length + ' asignaturas' : 'Quitar asignatura', ok: 'Quitar y dejar «Por designar»', peligro: true,
       html: '<div style="margin-bottom:8px">Se quitarán a <b>' + esc(docNombre) + '</b> estas asignaturas (' + horas + ' h) y quedarán «Por designar»; el sistema no propondrá a otro docente hasta que usted lo elija:</div>' +
-        '<ul class="obs">' + cursos.map(c => '<li>' + esc(nombreCurso(c)) + ' · ' + esc(corto(c.programa)) + '</li>').join('') + '</ul>' +
+        '<ul class="obs">' + cursos.map(c => '<li>' + esc(nombreCurso(c)) + ' · ' + esc(corto(c.programa)) + (tipoAsignacion(c.id) !== 'automática' ? ' <span class="tag warn">' + (tipoAsignacion(c.id) === 'aprobada' ? 'aprobada' : 'asignada a mano') + '</span>' : '') + '</li>').join('') + '</ul>' +
+        (decididas.length ? '<div class="notice" style="margin:8px 0"><b>Atención:</b> ' + (decididas.length > 1 ? decididas.length + ' de estas asignaturas tienen' : 'esta asignatura tiene') + ' una decisión manual o una aprobación del Director; se pierde esa decisión. «Restablecer propuesta automática» devolvería la propuesta del sistema, no la selección manual.</div>' : '') +
         '<div class="notice info" style="margin:8px 0">Se puede deshacer en cada asignatura con «Restablecer propuesta automática».</div>' +
         '<label class="f">Motivo (obligatorio)<textarea class="inp" name="motivo" placeholder="Por qué se le quita (p. ej. liberar carga)…"></textarea></label>',
       validar: d => (!d.motivo || d.motivo.trim().length < 5) ? 'Indique el motivo (mínimo 5 caracteres).' : null,
