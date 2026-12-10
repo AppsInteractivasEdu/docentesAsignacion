@@ -460,14 +460,16 @@
     if (/distancia/.test(n)) nom = (nom + ' Distancia').slice(0, 31);
     return nom.slice(0, 31);
   }
-  function libroNecesidades(ExcelJS, ofertas, docentes) {
+  function libroNecesidades(ExcelJS, ofertas, docentes, horas, horasPorCredito) {
     const wb = nuevoLibro(ExcelJS, 'Formato de necesidades 2027-I – Componentes del Departamento');
     const filas = (ofertas || []).filter(o => Number(o.grupos) >= 1 && esDPD(o));
     // El mismo programa puede venir escrito distinto entre acuerdos (p. ej. «Licenciatura en artes» / «… Artes»): una sola hoja.
     const progs = [...new Set(filas.map(o => sinTil(o.nombrePrograma)))].sort((a, b) => a.localeCompare(b, 'es'));
-    const ENC = ['Nombre del programa', 'Asignatura', 'Número de créditos', 'Componente', 'Núm de estudiantes', 'Núm de grupos', 'Docente'];
-    const ANCHOS = [52, 62, 12, 36, 14, 12, 38];
+    const ENC = ['Nombre del programa', 'Asignatura', 'Número de créditos', 'Componente', 'Núm de estudiantes', 'Núm de grupos', 'Docente', 'Créditos', 'Horas'];
+    const ANCHOS = [52, 62, 12, 36, 14, 12, 38, 11, 11];
     // docentes: Map «ofertaId|grupo» → nombre(s) del docente propuesto/aprobado (varios si el grupo se reparte).
+    // horas: Map «ofertaId|grupo» → horas de la asignatura en ese grupo (número, o varios separados por « / » si cada docente carga distinto).
+    const hxc = Number(horasPorCredito) || 1;
     const borde = { style: 'thin', color: { argb: 'FFBFBFBF' } };
     const usados = new Set();
     let total = 0;
@@ -484,7 +486,7 @@
       acuerdos.sort((a, b) => (a.plan === b.plan ? 0 : a.plan === 'Plan anterior' ? -1 : 1));
       acuerdos.forEach((a, ai) => {
         if (ai > 0) r += 2; // dos filas en blanco entre acuerdos, como en el formato
-        ws.mergeCells(r, 1, r, 7);
+        ws.mergeCells(r, 1, r, ENC.length);
         const t = ws.getCell(r, 1);
         t.value = a.acuerdo || a.plan;
         t.font = { bold: true, size: 12 }; t.alignment = { horizontal: 'center', vertical: 'middle' };
@@ -504,9 +506,11 @@
             for (let g = 1; g <= n; g++) {
               const est = o.estudiantes && o.estudiantes[g - 1] != null && o.estudiantes[g - 1] !== '' ? Number(o.estudiantes[g - 1]) : '';
               const doc = (docentes && docentes.get(o.id + '|' + g)) || '';
-              [o.nombrePrograma, o.asignatura, Number(o.creditos) || '', o.componente, est, 1, doc].forEach((v, c) => {
+              const cred = Number(o.creditos) || '';
+              const hrs = horas && horas.has(o.id + '|' + g) ? horas.get(o.id + '|' + g) : (cred !== '' ? Math.round(cred * hxc * 10) / 10 : '');
+              [o.nombrePrograma, o.asignatura, cred, o.componente, est, 1, doc, cred, hrs].forEach((v, c) => {
                 const cell = ws.getCell(r, c + 1);
-                cell.value = v; cell.border = c === 6 ? { top: borde, bottom: borde, left: borde, right: borde } : { bottom: borde };
+                cell.value = v; cell.border = c >= 6 ? { top: borde, bottom: borde, left: borde, right: borde } : { bottom: borde };
                 cell.alignment = { vertical: 'middle', wrapText: c < 4 || c === 6, horizontal: c >= 2 && c !== 3 && c !== 6 ? 'center' : 'left' };
               });
               r++; total++;

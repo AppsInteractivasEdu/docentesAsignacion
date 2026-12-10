@@ -589,13 +589,17 @@
       try {
         // Docente propuesto o aprobado en la Asignación 2027-I para cada grupo (se calcula aunque se esté en otra vista).
         if (S.O && !S.O.an) calcularConjunto(S.O);
-        const docentes = new Map();
+        const docentes = new Map(), horasGrupo = new Map();
         ((S.O && S.O.filas) || []).forEach(f => {
-          if (!f.docente || f.docente === 'Por designar' || !f.grupoClave) return;
+          if (!f.grupoClave) return;
           const k = f.grupoClave; // «idOferta|grupo», la misma clave que usa el reporte
+          // Horas de la asignatura en ese grupo: las de cada docente/subgrupo (si todas son iguales, un solo número).
+          if (f.horas != null && f.horas !== '') { const l = horasGrupo.get(k) || []; l.push(Number(f.horas)); horasGrupo.set(k, l); }
+          if (!f.docente || f.docente === 'Por designar') return;
           docentes.set(k, docentes.has(k) ? docentes.get(k) + ' / ' + f.docente : f.docente);
         });
-        const wb = window.Reportes.libroNecesidades(ExcelJS, S.ofertas, docentes);
+        const horas = new Map([...horasGrupo].map(([k, l]) => [k, l.every(x => x === l[0]) ? l[0] : l.join(' / ')]));
+        const wb = window.Reportes.libroNecesidades(ExcelJS, S.ofertas, docentes, horas, S.config.horasPorCredito);
         const nombre = 'FORMATO_DE_NECESIDADES_2027-I_COMPONENTES_DPD_' + new Date().toISOString().slice(0, 10) + '.xlsx';
         guardarBlob(await wb.xlsx.writeBuffer(), nombre, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
         await registrar({ accion: 'Exportación Excel', despues: nombre });
