@@ -922,6 +922,10 @@
 
       const acciones = [];
       if (can('aprobar') && !rSlot.aprobado && ((profSlot && rSlot.ev && rSlot.ev.tier > 0) || (!profSlot && rSlot.esContinuidad && rSlot.docenteNombre))) acciones.push('<button class="btn ok" data-act="aprobar" data-id="' + sid + '">✓ Aprobar asignación</button>');
+      // Progresión de PPI que el sistema propone aunque el docente «No cumple» el perfil: «Aprobar asignación» no aplica
+      // (exige cumplimiento); el Director la valida aquí con motivo obligatorio, igual que «Seleccionar por progresión».
+      if (can('aprobar') && can('editar') && !rSlot.aprobado && profSlot && rSlot.ev && rSlot.ev.tier === 0 && rSlot.f7 && rSlot.f7.tipo === 'progresión')
+        acciones.push('<button class="btn ok" data-id="' + sid + '" data-cont-id="' + esc(profSlot.id) + '" data-cont-nom="' + esc(profSlot.nombre) + '" data-cont-tipo="progresión" title="El docente no acredita todo el perfil; se aprueba por decisión del Director, con motivo">✓ Aprobar por progresión</button>');
       if (can('aprobar') && rSlot.aprobado) acciones.push('<button class="btn" data-act="revocar" data-id="' + sid + '">Revocar aprobación</button>');
       if (can('editar') && perfilSlot && !rSlot.forzadoPorDesignar) acciones.push('<button class="btn" data-act="pordesignar" data-id="' + sid + '">Marcar «Por designar»</button>');
       if (can('editar') && (oSlot.docenteId || oSlot.accion || oSlot.aprobado)) acciones.push('<button class="btn" data-act="restablecer" data-id="' + sid + '">Restablecer propuesta automática</button>');
