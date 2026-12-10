@@ -436,7 +436,10 @@
     window.Sync.conectar(async (mapa, primera) => {
       const remotas = Object.keys(mapa);
       const local = S.overrides || {};
-      const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+      // Firestore devuelve los campos en orden alfabético y la copia local los guarda en el orden en que se escribieron:
+      // se compara con las claves ordenadas (como hace js/sync.js); si no, casi toda decisión salía como «distinta».
+      const canon = v => JSON.stringify(JSON.parse(JSON.stringify(v === undefined ? null : v)), (k, x) => (x && typeof x === 'object' && !Array.isArray(x)) ? Object.keys(x).sort().reduce((a, y) => (a[y] = x[y], a), {}) : x);
+      const igual = (a, b) => canon(a) === canon(b);
       if (primera) {
         const soloLocal = Object.keys(local).filter(k => !(k in mapa) || !igual(local[k], mapa[k]));
         if (remotas.length) {
