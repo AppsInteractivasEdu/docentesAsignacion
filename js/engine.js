@@ -1215,8 +1215,16 @@
     // En el ciclo, un docente acompaña un solo grupo: no se le propone en un segundo grupo de PPI.
     const conOtroGrupo = (did, c) => enCiclo(c) && (asignados.get(did) || []).some(cid => { const o = cursoPorIdA.get(cid); return !!o && cid !== c.id && enCiclo(o) && grupoDe(o) !== grupoDe(c); });
     const nivelAnterior = c => { const l = nivelPPI(c.asignatura); return l === 1 ? 6 : l - 1; };
+    // En el plan de transición «Diseño Curricular y Evaluación del Aprendizaje» reúne lo que antes se dictaba como
+    // «Evaluación del Aprendizaje»: quien dictó esa en 2026-II tiene continuidad (decisión del Departamento).
+    const EQUIV_HISTORICO = [{ asig: 'diseno curricular y evaluacion del aprendizaje', hist: ['evaluacion del aprendizaje'] }];
+    const equivHistorico = (c, h) => EQUIV_HISTORICO.some(e => norm(c.asignatura) === e.asig && e.hist.some(x => {
+      const tx = tokens(x);
+      return h.asigN === x || (tx.length > 0 && h.tok.length > 0 && overlap(tx, h.tok) / Math.max(tx.length, h.tok.length) >= 0.8);
+    }));
     const mismaAsig = (c, h) => {
       if (esPPIReal(c)) return h.nivel != null && h.nivel === nivelPPI(c.asignatura);
+      if (equivHistorico(c, h)) return true;
       const a = tokens(c.asignatura);
       // Umbral bajado de 0.8 a 0.7: con 0.8 variaciones menores de redacción entre el plan y el Excel
       // 2026-II (p.ej. un adjetivo de más) hacían perder antecedentes reales, no por falta de dato sino
