@@ -505,6 +505,9 @@
   }
   /** ¿La pantalla muestra la Asignación 2027-I? Solo en la pestaña «Asignación docente»; el resto de la aplicación trabaja con los planes de estudio. */
   const enOferta = () => !!(S.vista27 && S.O && S.tab === 'asignacion');
+  /** «Docentes» siempre muestra la Asignación 2027-I (solo lo ofertado) cuando la oferta está cargada: en los planes de estudio figuran asignaturas que nadie ofertó. */
+  const usaOferta = () => enOferta() || !!(S.O && S.tab === 'docentes');
+  const claveVista = () => (usaOferta() ? 'O' : 'G') + (enOferta() ? '1' : '0');
   function calcularConjunto(b) {
     b.an = E.analizar(b.ds, S.config, S.overrides, null, S.cache, fase7Ctx());
     b.filas = E.filasReporte(b.ds, b.an);
@@ -514,7 +517,7 @@
   }
   /** Apunta S.ds/S.an/S.filas… al conjunto que corresponde a la vista actual (calculándolo si hace falta) y vuelve a pintar. */
   function aplicarVista(sinPintar) {
-    const b = enOferta() ? S.O : S.G;
+    const b = usaOferta() ? S.O : S.G;
     if (!b.an) calcularConjunto(b);
     S.ds = b.ds; S.meta = b.meta; S.an = b.an; S.filas = b.filas; S.filaPorId = b.filaPorId; S.stats = b.stats; S.qa = b.qa;
     S._pp = S._pf = S._cp = null;
@@ -535,13 +538,13 @@
   /* Navegación                                                          */
   /* ================================================================== */
   function irA(v) {
-    const antes = enOferta();
+    const antes = claveVista();
     S.tab = v;
     $$('.tab').forEach(t => t.classList.toggle('active', t.dataset.view === v));
     $$('.view').forEach(x => x.classList.toggle('active', x.id === 'v-' + v));
     window.scrollTo({ top: 0 });
     // La Asignación 2027-I solo se muestra en «Asignación docente»: al salir o volver se cambia de conjunto de datos.
-    if (S.G && antes !== enOferta()) aplicarVista();
+    if (S.G && antes !== claveVista()) aplicarVista();
   }
   $$('.tab').forEach(t => t.onclick = () => irA(t.dataset.view));
 
@@ -549,7 +552,8 @@
     if (!S.ds) return;
     renderDescargas();
     renderResumen();
-    renderAsignacion();
+    // En «Docentes» el conjunto activo puede ser la oferta aunque la vista de Asignación esté en planes: esa pantalla se repinta al volver (irA).
+    if (!(usaOferta() && !enOferta())) renderAsignacion();
     renderDocentes();
     renderArchivos();
     renderHistorial();
@@ -1249,7 +1253,8 @@
     S.docPage = Math.min(S.docPage, pages - 1);
     const vis = lista.slice(S.docPage * PAG, S.docPage * PAG + PAG);
     const sinPropuesta = antecedentes.filter(p => !p._sinFichaAsignado).length;
-    $('#doc-count').textContent = lista.length.toLocaleString('es-CO') + ' profesores' + (amplia ? ' · búsqueda en toda la base' : (sinPropuesta ? ' · ' + sinPropuesta.toLocaleString('es-CO') + ' antecedentes 2026-II sin propuesta 2027-I' : ''));
+    $('#doc-count').textContent = lista.length.toLocaleString('es-CO') + ' profesores' + (amplia ? ' · búsqueda en toda la base' : (sinPropuesta ? ' · ' + sinPropuesta.toLocaleString('es-CO') + ' antecedentes 2026-II sin propuesta 2027-I' : '')) +
+      (usaOferta() ? ' · solo asignaturas ofertadas en 2027-I' : ' · SIN la oferta 2027-I cargada: se muestran los planes de estudio completos (inicie sesión en «Asignación docente» con la cuenta del Director de Departamento)');
     $('#doc-table').innerHTML = '<thead><tr><th>Profesor</th><th>Mayor nivel / pregrado</th><th class="num">Docencia (años)</th><th>Estado BDC</th><th>Carga</th><th>Asignaturas</th></tr></thead><tbody>' +
       (vis.length ? vis.map(p => {
         const h = S.an.carga.get(p.id) || 0;
@@ -1268,6 +1273,51 @@
     $$('#doc-pager [data-pg]').forEach(b => b.onclick = () => { S.docPage += +b.dataset.pg; renderDocentes(); });
     $$('#doc-table tr[data-p]').forEach(tr => tr.onclick = () => verDocente(tr.dataset.p));
   }
+  // Asignación propuesta por el sistema, sin decisión manual ni aprobación del Director: es la única que se puede quitar desde «Docentes».
+  const esAutomatica = cid => { const r = S.an.resultados.get(cid), o = S.overrides[cid] || {}; return !!r && !r.manual && !r.aprobado && !o.docenteId && !o.aprobado; };
+  const nombreCurso = c => c.asignatura + (c.grupo ? ' (grupo ' + c.grupo + ' de ' + c.gruposTotal + (c.slotsTotal > 1 ? ', ' + (c.slotNombre || 'Docente ' + c.slot) : '') + ')' : '');
+  const botonQuitar = cid => (can('editar') && esAutomatica(cid)) ? ' <button type="button" class="btn sm" data-quitar="' + cid + '" title="Quitar esta asignatura al docente (queda «Por designar»)">Quitar</button>' : '';
+  const barraQuitar = cursos => {
+    const n = cursos.filter(c => c && esAutomatica(c.id)).length;
+    return (can('editar') && n > 1) ? '<div style="margin:8px 0"><button type="button" class="btn danger sm" data-quitar-todas>Quitar todas las automáticas (' + n + ')</button> <span class="small muted">No toca las aprobadas ni las asignadas a mano.</span></div>' : '';
+  };
+  function engancharQuitar(docId, docNombre, cursos) {
+    setTimeout(() => {
+      const cerrar = () => { const x = $('.modal-bg [data-x]'); if (x) x.click(); };
+      $$('.modal [data-quitar]').forEach(b => b.onclick = () => { cerrar(); quitarAsignaciones(docId, docNombre, [b.dataset.quitar]); });
+      const bt = $('.modal [data-quitar-todas]');
+      if (bt) bt.onclick = () => { cerrar(); quitarAsignaciones(docId, docNombre, cursos.filter(c => c && esAutomatica(c.id)).map(c => c.id)); };
+    }, 50);
+  }
+  /** Quita al docente asignaturas que el sistema le propuso: cada una queda «Por designar» (libera su carga), con motivo, historial y guardado compartido. */
+  async function quitarAsignaciones(docId, docNombre, ids) {
+    if (!can('editar')) return;
+    ids = ids.filter(esAutomatica);
+    if (!ids.length) { toast('No hay asignaturas automáticas para quitar.', true); return verDocente(docId); }
+    const cursos = ids.map(cid => cursoPorId().get(cid));
+    const horas = ids.reduce((s, cid) => s + (S.an.resultados.get(cid).horas || 0), 0);
+    const v = await modal({
+      titulo: ids.length > 1 ? 'Quitar ' + ids.length + ' asignaturas' : 'Quitar asignatura', ok: 'Quitar y dejar «Por designar»', peligro: true,
+      html: '<div style="margin-bottom:8px">Se quitarán a <b>' + esc(docNombre) + '</b> estas asignaturas (' + horas + ' h) y quedarán «Por designar»; el sistema no propondrá a otro docente hasta que usted lo elija:</div>' +
+        '<ul class="obs">' + cursos.map(c => '<li>' + esc(nombreCurso(c)) + ' · ' + esc(corto(c.programa)) + '</li>').join('') + '</ul>' +
+        '<div class="notice info" style="margin:8px 0">Se puede deshacer en cada asignatura con «Restablecer propuesta automática».</div>' +
+        '<label class="f">Motivo (obligatorio)<textarea class="inp" name="motivo" placeholder="Por qué se le quita (p. ej. liberar carga)…"></textarea></label>',
+      validar: d => (!d.motivo || d.motivo.trim().length < 5) ? 'Indique el motivo (mínimo 5 caracteres).' : null,
+    });
+    if (!v) return verDocente(docId);
+    const motivo = v.motivo.trim();
+    for (const c of cursos) {
+      const o = S.overrides[c.id] || {};
+      const nuevo = { accion: 'por_designar', motivo, usuario: S.user.usuario, fecha: Date.now() };
+      if (o.perfilId) { nuevo.perfilId = o.perfilId; nuevo.perfilMotivo = o.perfilMotivo; }
+      S.overrides[c.id] = nuevo;
+      await registrar({ accion: 'Asignatura quitada al docente (Por designar)', cursoId: c.id, programa: c.programa, asignatura: nombreCurso(c), antes: docNombre, despues: 'Por designar', motivo });
+    }
+    await guardarDecisiones('Quitar asignaturas a ' + docNombre);
+    recalcular();
+    toast(ids.length + (ids.length > 1 ? ' asignaturas quitadas' : ' asignatura quitada') + ' a ' + docNombre + '.');
+    verDocente(docId);
+  }
   function verDocente(id) {
     const p = profPorId().get(id);
     const antecedente = docentesAntecedentes().find(x => x.id === id);
@@ -1275,9 +1325,10 @@
       // Sin ficha en la base de formación/experiencia: solo se conoce lo que trae el histórico 2026-II.
       const asig = (S.an.asignados.get(id) || []).map(cid => cursoPorId().get(cid));
       const h = '<div class="notice info">No figura en la base de formación académica ni de experiencia cargada; estos son los únicos datos disponibles, tomados de «Asignación Docente 2026-2».</div>' +
-        (asig.length ? '<div style="margin-top:10px"><b>Asignaturas asignadas (' + (S.an.carga.get(id) || 0) + ' h)</b><ul class="obs">' + asig.map(c => '<li>' + esc(c.asignatura) + ' · ' + esc(corto(c.programa)) + '</li>').join('') + '</ul></div>' : '') +
+        (asig.length ? '<div style="margin-top:10px"><b>Asignaturas asignadas (' + (S.an.carga.get(id) || 0) + ' h)</b>' + barraQuitar(asig) + '<ul class="obs">' + asig.map(c => '<li>' + esc(nombreCurso(c)) + ' · ' + esc(corto(c.programa)) + botonQuitar(c.id) + '</li>').join('') + '</ul></div>' : '') +
         '<div style="margin-top:10px"><b>Asignatura(s) en 2026-II</b><ul class="obs">' + (antecedente ? antecedente._anteced2026.map(r => '<li>' + esc(r) + '</li>').join('') : '<li class="muted">Sin datos</li>') + '</ul></div>';
       modal({ titulo: (antecedente && antecedente.nombre) || id, html: h, ok: 'Cerrar', sinCancelar: true, ancho: true });
+      engancharQuitar(id, (antecedente && antecedente.nombre) || id, asig);
       return;
     }
     const cs = (S.an.asignados.get(id) || []).map(cid => cursoPorId().get(cid));
@@ -1287,8 +1338,9 @@
       p.titulos.map(t => '<tr><td>' + esc(t.nivel) + '</td><td>' + esc(t.titulo) + '</td><td class="small">' + esc(t.institucion) + '</td><td>' + esc(t.fecha) + '</td><td>' + (t.graduado === true ? 'Sí' : t.graduado === false ? 'No' : '—') + '</td></tr>').join('') + '</tbody></table></div>' +
       (p.exp ? '<div class="kv"><div><b>Docencia total</b>' + p.exp.docenciaTotal.toFixed(1) + ' años</div><div><b>Universitaria</b>' + p.exp.docenciaUniv.toFixed(1) + '</div><div><b>Instituciones educativas</b>' + p.exp.docenciaIE.toFixed(1) + '</div><div><b>Investigación</b>' + p.exp.investigacion.toFixed(1) + '</div><div><b>Profesional</b>' + p.exp.profesional.toFixed(1) + '</div></div>' +
         '<div class="small">Principales empleadores (docencia): ' + esc(p.exp.empleadores.map(e => e.nombre + ' (' + e.anios.toFixed(1) + ' a.)').join('; ') || '—') + '</div>' : '<div class="muted">Sin registros de experiencia.</div>') +
-      '<div><b>Asignaturas asignadas (' + (S.an.carga.get(id) || 0) + ' h)</b><ul class="obs">' + (cs.map(c => '<li><a href="#" data-c="' + c.id + '">' + esc(c.asignatura) + '</a> · ' + esc(corto(c.programa)) + ' · ' + esc(S.an.resultados.get(c.id).estado) + '</li>').join('') || '<li class="muted">Ninguna</li>') + '</ul></div>';
+      '<div><b>Asignaturas asignadas (' + (S.an.carga.get(id) || 0) + ' h)</b>' + barraQuitar(cs) + '<ul class="obs">' + (cs.map(c => '<li><a href="#" data-c="' + c.id + '">' + esc(nombreCurso(c)) + '</a> · ' + esc(corto(c.programa)) + ' · ' + esc(S.an.resultados.get(c.id).estado) + botonQuitar(c.id) + '</li>').join('') || '<li class="muted">Ninguna</li>') + '</ul></div>';
     modal({ titulo: p.nombre, html: h, ok: 'Cerrar', sinCancelar: true, ancho: true });
+    engancharQuitar(id, p.nombre, cs);
     setTimeout(() => $$('.modal [data-c]').forEach(a => a.onclick = e => { e.preventDefault(); const x = $('.modal-bg [data-x]'); if (x) x.click(); abrirDetalle(a.dataset.c); }), 50);
   }
 
