@@ -43,6 +43,9 @@
   --slot3: #1e8a7a; --slot3-soft: #e3f6f3;
   --slot4: #b0527a; --slot4-soft: #fbebf1;
   --slot5: #a67c1e; --slot5-soft: #faf1df;
+  --slot6: #c0562b; --slot6-soft: #fbece5;
+  --slot7: #5d7a1f; --slot7-soft: #eef4e0;
+  --slot8: #4a5568; --slot8-soft: #eceff3;
 
   /* DiseÃ±o */
   --shadow-sm:  0 1px 3px rgba(20,30,60,.07), 0 1px 2px rgba(20,30,60,.04);
@@ -69,7 +72,7 @@
     --text:#edf0f8; --text-2:#c8d0e6; --muted:#a4afc8; --muted-2:#8392b4;
     --primary:#7ba8f0; --primary-2:#9cc0f8; --primary-soft:#182344; --primary-mid:#6090e8; --accent:#e0a844; --accent-soft:#2a1f08; --accent-2:#e8c070;
     --focus:#7ba8f0; --ok:#4ec87a; --ok-soft:#0d2a1a; --ok-mid:#5ad080; --info:#7ab0f5; --info-soft:#0d1f3c; --warn:#f0c060; --warn-soft:#2a1e06; --danger:#f09070; --danger-soft:#2a1008; --danger-mid:#e06040; --gray:#7080a0; --gray-soft:#1c2440; --gray-mid:#5a6888;
-    --slot1:#7ba8f0; --slot1-soft:#182344; --slot2:#b494f0; --slot2-soft:#241a3c; --slot3:#4ecdb8; --slot3-soft:#0d2a26; --slot4:#f08cb4; --slot4-soft:#3a1a28; --slot5:#e0c060; --slot5-soft:#2a2408;
+    --slot1:#7ba8f0; --slot1-soft:#182344; --slot2:#b494f0; --slot2-soft:#241a3c; --slot3:#4ecdb8; --slot3-soft:#0d2a26; --slot4:#f08cb4; --slot4-soft:#3a1a28; --slot5:#e0c060; --slot5-soft:#2a2408; --slot6:#f0956a; --slot6-soft:#3a1c10; --slot7:#a8d060; --slot7-soft:#1f2a0c; --slot8:#a0b0c8; --slot8-soft:#1c2432;
     --shadow-sm:0 1px 3px rgba(0,0,0,.5); --shadow:0 2px 8px rgba(0,0,0,.5); --shadow-md:0 4px 16px rgba(0,0,0,.55); --shadow-lg:0 8px 32px rgba(0,0,0,.6);
   }
 }
@@ -79,7 +82,7 @@
   --text:#edf0f8; --text-2:#c8d0e6; --muted:#a4afc8; --muted-2:#8392b4;
   --primary:#7ba8f0; --primary-2:#9cc0f8; --primary-soft:#182344; --primary-mid:#6090e8; --accent:#e0a844; --accent-soft:#2a1f08; --accent-2:#e8c070;
   --focus:#7ba8f0; --ok:#4ec87a; --ok-soft:#0d2a1a; --ok-mid:#5ad080; --info:#7ab0f5; --info-soft:#0d1f3c; --warn:#f0c060; --warn-soft:#2a1e06; --danger:#f09070; --danger-soft:#2a1008; --danger-mid:#e06040; --gray:#7080a0; --gray-soft:#1c2440; --gray-mid:#5a6888;
-  --slot1:#7ba8f0; --slot1-soft:#182344; --slot2:#b494f0; --slot2-soft:#241a3c; --slot3:#4ecdb8; --slot3-soft:#0d2a26; --slot4:#f08cb4; --slot4-soft:#3a1a28; --slot5:#e0c060; --slot5-soft:#2a2408;
+  --slot1:#7ba8f0; --slot1-soft:#182344; --slot2:#b494f0; --slot2-soft:#241a3c; --slot3:#4ecdb8; --slot3-soft:#0d2a26; --slot4:#f08cb4; --slot4-soft:#3a1a28; --slot5:#e0c060; --slot5-soft:#2a2408; --slot6:#f0956a; --slot6-soft:#3a1c10; --slot7:#a8d060; --slot7-soft:#1f2a0c; --slot8:#a0b0c8; --slot8-soft:#1c2432;
   --shadow-sm:0 1px 3px rgba(0,0,0,.5); --shadow:0 2px 8px rgba(0,0,0,.5); --shadow-md:0 4px 16px rgba(0,0,0,.55); --shadow-lg:0 8px 32px rgba(0,0,0,.6);
 }
 
@@ -969,6 +972,9 @@ select.inp { cursor: pointer; }
 .slot-dot.slot-3, .slot-wrap.slot-3, .slot-head.slot-3, .slot-tab.slot-3 { --slot-c: var(--slot3); --slot-s: var(--slot3-soft); }
 .slot-dot.slot-4, .slot-wrap.slot-4, .slot-head.slot-4, .slot-tab.slot-4 { --slot-c: var(--slot4); --slot-s: var(--slot4-soft); }
 .slot-dot.slot-5, .slot-wrap.slot-5, .slot-head.slot-5, .slot-tab.slot-5 { --slot-c: var(--slot5); --slot-s: var(--slot5-soft); }
+.slot-dot.slot-6, .slot-wrap.slot-6, .slot-head.slot-6, .slot-tab.slot-6 { --slot-c: var(--slot6); --slot-s: var(--slot6-soft); }
+.slot-dot.slot-7, .slot-wrap.slot-7, .slot-head.slot-7, .slot-tab.slot-7 { --slot-c: var(--slot7); --slot-s: var(--slot7-soft); }
+.slot-dot.slot-8, .slot-wrap.slot-8, .slot-head.slot-8, .slot-tab.slot-8 { --slot-c: var(--slot8); --slot-s: var(--slot8-soft); }
 .slot-dot { background: var(--slot-c); }
 /* Pestañas para cambiar de docente dentro de un mismo grupo: grandes y en el color de cada uno. */
 .slot-tabs { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0 6px; }
