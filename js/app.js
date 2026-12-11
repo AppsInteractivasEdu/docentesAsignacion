@@ -945,7 +945,8 @@
       }
 
       const acciones = [];
-      if (can('aprobar') && !rSlot.aprobado && ((profSlot && rSlot.ev && rSlot.ev.tier > 0) || (!profSlot && rSlot.esContinuidad && rSlot.docenteNombre))) acciones.push('<button class="btn ok" data-act="aprobar" data-id="' + sid + '">✓ Aprobar asignación</button>');
+      // «Aprobar asignación»: docente que cumple al menos parcialmente; sin ficha por continuidad; o elegido a mano por el Director aunque «No cumple» (decisión suya, con observación obligatoria).
+      if (can('aprobar') && !rSlot.aprobado && ((profSlot && rSlot.ev && (rSlot.ev.tier > 0 || rSlot.manual)) || (!profSlot && rSlot.esContinuidad && rSlot.docenteNombre))) acciones.push('<button class="btn ok" data-act="aprobar" data-id="' + sid + '">✓ Aprobar asignación</button>');
       // Progresión de PPI que el sistema propone aunque el docente «No cumple» el perfil: «Aprobar asignación» no aplica
       // (exige cumplimiento); el Director la valida aquí con motivo obligatorio, igual que «Seleccionar por progresión».
       if (can('aprobar') && can('editar') && !rSlot.aprobado && profSlot && rSlot.ev && rSlot.ev.tier === 0 && rSlot.f7 && rSlot.f7.tipo === 'progresión')
@@ -1173,7 +1174,9 @@
     const idsPerfil = c.ofertaId ? S.ds.cursos.filter(x => x.ofertaId === c.ofertaId).map(x => x.id) : [id];
     if (act === 'aprobar') {
       const nombreAprobar = prof ? prof.nombre : r.docenteNombre;
-      const v = await modal({ titulo: 'Aprobar asignación', ok: 'Aprobar', html: '<div>Se aprobará la asignación de <b>' + esc(nombreAprobar) + '</b> a <b>' + esc(c.asignatura) + '</b>. La decisión se conservará en futuras actualizaciones y exportaciones.</div>' + (r.estado === EST.VALID ? '<div class="notice" style="margin:0">La asignación estaba pendiente de validación: confirme que verificó los requisitos señalados.</div>' : '') + (!prof && r.esContinuidad ? '<div class="notice" style="margin:0">Este docente no figura en la base de formación y experiencia; se aprueba como caso especial de continuidad desde 2026-II.</div>' : '') + '<label class="f">Observación (opcional)<textarea class="inp" name="motivo"></textarea></label>' });
+      const sinCumplir = !!(prof && r.ev && r.ev.tier === 0); // elegido a mano aunque «No cumple» el perfil: decisión expresa del Director
+      const v = await modal({ titulo: 'Aprobar asignación', ok: 'Aprobar', html: '<div>Se aprobará la asignación de <b>' + esc(nombreAprobar) + '</b> a <b>' + esc(c.asignatura) + '</b>. La decisión se conservará en futuras actualizaciones y exportaciones.</div>' + (r.estado === EST.VALID ? '<div class="notice" style="margin:0">La asignación estaba pendiente de validación: confirme que verificó los requisitos señalados.</div>' : '') + (sinCumplir ? '<div class="notice" style="margin:8px 0 0"><b>El docente no acredita los requisitos obligatorios verificables del perfil.</b> Si lo aprueba, queda como decisión expresa del Director de Departamento; indique el motivo.</div>' : '') + (!prof && r.esContinuidad ? '<div class="notice" style="margin:0">Este docente no figura en la base de formación y experiencia; se aprueba como caso especial de continuidad desde 2026-II.</div>' : '') + '<label class="f">Observación ' + (sinCumplir ? '(obligatoria)' : '(opcional)') + '<textarea class="inp" name="motivo"></textarea></label>',
+        validar: d => sinCumplir && (!d.motivo || d.motivo.trim().length < 5) ? 'Indique el motivo (mínimo 5 caracteres).' : null });
       if (!v) return;
       S.overrides[id] = Object.assign({}, o, { docenteId: prof ? prof.id : r.docenteId, docenteNombre: nombreAprobar, aprobado: true, motivoAprobacion: v.motivo, usuario: S.user.usuario, fecha: Date.now() });
       if (!prof && r.esContinuidad) S.overrides[id].esContinuidad = true;

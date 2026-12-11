@@ -1533,8 +1533,9 @@
       if (hist.length && !f7.cargaInstCargada) obsF7.push('Pendiente de validación: falta la carga académica 2027-I comprometida en otras unidades de la Universidad (carga total considerada: ' + f.cargaTotal + ' h, solo la de este análisis).');
       r.observaciones.unshift(...obsF7);
       if (ev.tier === 0) {
-        r.estado = (r.esContinuidad && r.aprobado) ? EST.APROB : EST.VALID;
-        r.observaciones.unshift('ATENCIÓN: el docente asignado manualmente no acredita los requisitos obligatorios verificables del perfil.' + ((r.esContinuidad && r.aprobado) ? ' Se aprueba de todas formas por decisión de continuidad desde 2026-II.' : ''));
+        // Si el Director lo eligió a mano (o por continuidad) y lo aprobó expresamente, la decisión es suya y queda aprobada.
+        r.estado = (r.aprobado && (r.esContinuidad || r.manual)) ? EST.APROB : EST.VALID;
+        r.observaciones.unshift('ATENCIÓN: el docente asignado manualmente no acredita los requisitos obligatorios verificables del perfil.' + ((r.aprobado && (r.esContinuidad || r.manual)) ? (r.esContinuidad ? ' Se aprueba de todas formas por decisión de continuidad desde 2026-II.' : ' Se aprueba de todas formas por decisión expresa del Director de Departamento.') : ''));
       } else if (ev.tier < 3) {
         r.estado = r.aprobado ? EST.APROB : EST.VALID;
         r.observaciones.unshift(ev.tier === 2 ? 'Requiere validar la afinidad de la formación con el perfil.' : 'Falta información para comprobar la idoneidad (requisitos con información insuficiente).');
