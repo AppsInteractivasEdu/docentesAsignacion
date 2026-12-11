@@ -1740,12 +1740,18 @@
     filas.forEach(o => {
       const lista = porProgPlan.get(o.nombrePrograma + '|' + o.plan) || [];
       const k = claveCompleta(o.asignatura);
-      let base = lista.find(c => claveCompleta(c.asignatura) === k) || null;
-      if (!base) {
-        const t = tokens(o.asignatura);
-        const mejor = lista.map(c => { const tc = tokens(c.asignatura); return { c, s: overlap(t, tc) / Math.max(t.length, tc.length || 1) }; }).sort((a, b) => b.s - a.s)[0];
-        if (mejor && mejor.s >= 0.8) base = mejor.c;
-      }
+      const t = tokens(o.asignatura);
+      const buscarBase = l => {
+        const exacta = l.find(c => claveCompleta(c.asignatura) === k);
+        if (exacta) return exacta;
+        const mejor = l.map(c => { const tc = tokens(c.asignatura); return { c, s: overlap(t, tc) / Math.max(t.length, tc.length || 1) }; }).sort((a, b) => b.s - a.s)[0];
+        return mejor && mejor.s >= 0.8 ? mejor.c : null;
+      };
+      const base = buscarBase(lista);
+      // La oferta marca un plan en el que la asignatura NO existe, pero sí existe en otro plan del mismo programa
+      // (p. ej. «Didáctica de la Matemática» de Educación Infantil, que solo está en el plan de transición): esa fila
+      // no pertenece a este plan y duplicaría la del plan correcto, así que no genera cursos.
+      if (!base && [...porProgPlan].some(([kk, l]) => kk !== o.nombrePrograma + '|' + o.plan && kk.startsWith(o.nombrePrograma + '|') && buscarBase(l))) { sinCruce.push(o); return; }
       // Asignatura del formato que no está en los planes cargados: se clasifica UNA vez por oferta
       // (no depende del grupo ni del subgrupo).
       let clSinBase = null;

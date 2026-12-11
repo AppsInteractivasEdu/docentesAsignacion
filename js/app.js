@@ -686,15 +686,26 @@
   let qT;
   $('#f-q').addEventListener('input', () => { clearTimeout(qT); qT = setTimeout(() => { S.f.q = $('#f-q').value; renderAsignacion(); }, 150); });
 
+  /**
+   * Filas de la lista según los filtros. En la Asignación 2027-I los grupos repartidos entre varios docentes se ven como una
+   * sola fila (agruparPorGrupo), así que ahí el plan, el estado, el tipo de asignación y la búsqueda se aplican sobre el grupo
+   * ya agrupado: el estado es el menos avanzado de sus docentes y la búsqueda y el tipo miran a todos los docentes del grupo.
+   */
   function filasFiltradas() {
-    // En la Asignación 2027-I solo se usan los filtros de programa y componente.
     const of = enOferta();
-    const q = of ? '' : E.norm(S.f.q);
-    return S.filas.filter(f => (!S.f.prog || f.programa === S.f.prog) && (!S.f.comp || f.componente === S.f.comp) && (of || ((!S.f.plan || f.plan === S.f.plan) &&
-      (!S.f.est || f.estado === S.f.est) && (!S.f.tipo || (f.f7 && f.f7.tipo === S.f.tipo)))) && (!q || E.norm(f.asignatura + ' ' + f.programa + ' ' + f.docente + ' ' + f.alternativas).includes(q)))
+    const palabras = E.norm(S.f.q).split(/\s+/).filter(Boolean); // cada palabra debe aparecer (en cualquier orden)
+    const ordenadas = S.filas.filter(f => (!S.f.prog || f.programa === S.f.prog) && (!S.f.comp || f.componente === S.f.comp) && (!S.f.plan || f.plan === S.f.plan))
       .sort((a, b) => a.programa.localeCompare(b.programa, 'es') || E.COMP_ORDEN.indexOf(a.componente) - E.COMP_ORDEN.indexOf(b.componente) ||
         (a.plan === b.plan ? 0 : a.plan === 'Plan de transición' ? -1 : 1) || (Number(a.semestre) || 99) - (Number(b.semestre) || 99) || a.asignatura.localeCompare(b.asignatura, 'es') ||
         (a.grupo || 0) - (b.grupo || 0));
+    const base = of ? agruparPorGrupo(ordenadas) : ordenadas;
+    return base.filter(f => {
+      const hs = f._hermanas || [f];
+      if (!((!S.f.est || f.estado === S.f.est) && (!S.f.tipo || hs.some(x => x.f7 && x.f7.tipo === S.f.tipo)))) return false;
+      if (!palabras.length) return true;
+      const pajar = E.norm(f.asignatura + ' ' + f.programa + ' ' + hs.map(x => x.docente + ' ' + x.alternativas).join(' '));
+      return palabras.every(w => pajar.includes(w));
+    });
   }
 
   /* ---- Asignación 2027-I: selector de vista, estado de la conexión y resumen de la oferta ---- */
@@ -717,10 +728,11 @@
     $$('#vista-bar [data-vista]').forEach(b => { const on = (b.dataset.vista === 'oferta') === quiere; b.classList.toggle('active', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
     const { filas, tot } = resumenOferta();
     $('#seg-n').textContent = tot.grupos ? tot.grupos + ' grupos' : '';
+    // Todos los filtros (plan, estado, tipo de asignación y búsqueda) funcionan también en la Asignación 2027-I.
     ['#f-plan', '#f-est', '#f-tipo7', '#f-q'].forEach(id => {
-      const el = $(id); el.disabled = of;
-      el.closest('.f').classList.toggle('desactivado', of);
-      el.title = of ? 'En la Asignación 2027-I solo se usan los filtros de programa y componente.' : '';
+      const el = $(id); el.disabled = false;
+      el.closest('.f').classList.remove('desactivado');
+      el.title = '';
     });
     const st = S.ofertaEstado, ult = S.ofertas.length ? ' · se muestra la última oferta guardada en este equipo' : '';
     const btn = (attr, txt) => ' <button type="button" class="btn sm" ' + attr + '>' + txt + '</button>';
@@ -795,6 +807,7 @@
       out.push(Object.assign({}, base, {
         docente: hermanas.map(x => '<span class="slot-dot slot-' + x.slot + '"></span>' + esc(x.docente)).join(' '),
         docenteEsHtml: true,
+        _hermanas: hermanas,
         estado: peorEstado(hermanas.map(x => x.estado)),
       }));
     });
@@ -826,10 +839,10 @@
       return;
     }
     const of = enOferta();
-    const filas = of ? agruparPorGrupo(filasFiltradas()) : filasFiltradas();
+    const filas = filasFiltradas(); // ya agrupadas por grupo en la Asignación 2027-I
     const todos = !S.f.prog;
     $('#asig-count').textContent = filas.length + (of ? ' grupos ofertados' : ' asignaturas') + (S.f.prog ? ' · ' + S.f.prog : '') + (S.f.comp ? ' · ' + S.f.comp : '');
-    if (!filas.length) { $('#asig-table').innerHTML = '<tbody><tr><td class="empty">' + (of ? 'No hay grupos ofertados con ese programa y componente.' : 'No hay asignaturas que coincidan con los filtros.') + '</td></tr></tbody>'; $('#asig-mobile').innerHTML = '<div class="empty">Sin resultados.</div>'; return; }
+    if (!filas.length) { $('#asig-table').innerHTML = '<tbody><tr><td class="empty">' + (of ? 'No hay grupos ofertados que coincidan con los filtros.' : 'No hay asignaturas que coincidan con los filtros.') + '</td></tr></tbody>'; $('#asig-mobile').innerHTML = '<div class="empty">Sin resultados.</div>'; return; }
     const meta = f => esc(f.plan) + (f.semestre !== '' ? ' · Sem. ' + esc(f.semestre) : '') + ' · ' +
       (f.repartoDocentes > 1 ? esc(f.creditosAsignatura) + ' cr. repartidos · ' + esc(f.horas) + ' h por docente' : esc(f.creditos) + ' cr. · ' + esc(f.horas) + ' h');
     const man = f => f.esContinuidad ? ' <span class="tag warn" title="Seleccionado por continuidad desde 2026-II">continuidad</span>' : (f.manual === 'Sí' ? ' <span class="tag warn">manual</span>' : '');
