@@ -925,11 +925,16 @@
     // inmediata, antes incluso de revisar la propuesta 2027-I.
     if (S.fuentes && S.fuentes.historico7 && r.f7) {
       const x = r.f7, nombreTipo = { 'continuidad': 'Continuidad desde 2026-II', 'progresión': 'Progresión de PPI ' + (x.nivelOrigen ? E.ROMANO(x.nivelOrigen) : '') + ' a PPI ' + (x.nivelDestino ? E.ROMANO(x.nivelDestino) : ''), 'nueva': 'Nueva asignación', 'pendiente': 'Sin docente propuesto' }[x.tipo] || '';
-      h.push('<div class="card" style="border-color:rgba(196,135,30,.4)"><div class="card-h" style="background:var(--accent-soft)"><h3>Antecedente 2026-II → Propuesta 2027-I</h3><span class="small"><b>' + esc(nombreTipo) + '</b></span></div><div class="card-b"><div class="kv">' +
-        '<div><b>Profesor(es) 2026-II de esta asignatura</b>' + esc((x.prev26 || []).join('; ') || '—') + '</div>' +
-        '<div><b>Antecedente del docente propuesto</b>' + (x.origen ? esc(x.origen.asignatura + ' (' + x.origen.periodo + ')') : '—') + '</div>' +
-        '<div><b>Carga total proyectada 2027-I</b>' + (x.cargaTotal != null ? x.cargaTotal + ' h (esta propuesta) ' + (x.cargaExt ? '· incluye ' + x.cargaExt + ' h de otras unidades' : '· sin carga externa registrada') : '—') + '</div>' +
-        '</div>' + ((x.bloqueos || []).length ? '<ul class="obs" style="margin-top:8px">' + x.bloqueos.map(b => '<li><b>' + esc(b.nombre) + '</b> (' + esc(b.t) + ' desde 2026-II) no continúa automáticamente: ' + esc(b.motivo) + '.' + (can('editar') && b.id ? ' <button class="btn sm" style="margin-left:6px" data-cont-id="' + esc(b.id) + '" data-cont-nom="' + esc(b.nombre) + '" data-cont-tipo="' + esc(b.t) + '">' + (b.t === 'progresión' ? 'Seleccionar por progresión' : 'Seleccionar por continuidad') + '</button>' : '') + '</li>').join('') + '</ul>' : '') + '</div></div>');
+      // Los docentes de 2026-II que no continúan se muestran en columnas independientes (una por docente; con barra de
+      // desplazamiento horizontal si son muchos). El listado de profesores 2026-II, el antecedente del propuesto y la carga
+      // total ya no se repiten aquí: están en el encabezado, en el cuadro del docente propuesto y en «Carga total».
+      const bloq = x.bloqueos || [];
+      const colsBloq = bloq.map(b => '<div class="ant-col"><div class="ant-nombre">' + esc(b.nombre) + '</div>' +
+        '<div class="ant-tipo"><span class="tag warn">' + esc(b.t === 'progresión' ? 'Progresión' : 'Continuidad') + ' desde 2026-II</span></div>' +
+        '<div class="ant-motivo">No continúa automáticamente: ' + esc(b.motivo) + '.</div>' +
+        (can('editar') && b.id ? '<div class="ant-acc"><button class="btn sm" data-cont-id="' + esc(b.id) + '" data-cont-nom="' + esc(b.nombre) + '" data-cont-tipo="' + esc(b.t) + '">' + (b.t === 'progresión' ? 'Seleccionar por progresión' : 'Seleccionar por continuidad') + '</button></div>' : '') + '</div>').join('');
+      h.push('<div class="card" style="border-color:rgba(196,135,30,.4)"><div class="card-h" style="background:var(--accent-soft)"><h3>Antecedente 2026-II → Propuesta 2027-I</h3><span class="small"><b>' + esc(nombreTipo) + '</b>' + (x.origen ? ' · desde ' + esc(x.origen.asignatura + ' (' + x.origen.periodo + ')') : '') + '</span></div>' +
+        (bloq.length ? '<div class="ant-cols">' + colsBloq + '</div>' : '') + '</div>');
     }
 
     // Docente(s) asignado(s) + acciones. Cuando el grupo se repartió en varios subgrupos por docente
@@ -976,17 +981,19 @@
       if (can('editar') && perfilSlot && !rSlot.forzadoPorDesignar) acciones.push('<button class="btn" data-act="pordesignar" data-id="' + sid + '">Marcar «Por designar»</button>');
       if (can('editar') && (oSlot.docenteId || oSlot.accion || oSlot.aprobado)) acciones.push('<button class="btn" data-act="restablecer" data-id="' + sid + '">Restablecer propuesta automática</button>');
       const carga = rSlot.docenteId ? (rSlot.f7 && rSlot.f7.cargaTotal != null ? rSlot.f7.cargaTotal : (S.an.carga.get(rSlot.docenteId) || 0)) : 0;
-      h.push(env('<div class="card"><div class="card-h"><h3>Docente propuesto 2027-I</h3><div class="btn-row">' + acciones.join('') + '</div></div><div class="card-b">' +
-        (profSlot ? '<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><div style="font-size:16px;font-weight:700">' + esc(profSlot.nombre) + (rSlot.esContinuidad ? ' <span class="tag warn">por continuidad 2026-II</span>' : (rSlot.manual ? ' <span class="tag warn">asignación manual</span>' : '')) + '</div><div class="small muted">' + esc(E.nivelCorrespondencia(rSlot.ev)) + ' · puntaje ' + (rSlot.ev ? rSlot.ev.score : '—') + '/100</div></div>' +
-          '<div class="small">Carga total: <b>' + carga + ' / ' + S.config.maxHoras + ' h</b> <span class="loadbar"><span class="' + (carga > S.config.maxHoras ? 'full' : '') + '" style="width:' + Math.min(100, carga / S.config.maxHoras * 100) + '%"></span></span>' + (textoDesglose(profSlot.id) ? '<div class="muted" style="margin-top:2px">Asignaciones de este análisis: ' + esc(textoDesglose(profSlot.id)) + '</div>' : '') + '</div></div>' +
-          '<p class="small" style="margin:10px 0 0"><b>Pregrado:</b> ' + esc((profSlot.titulos.find(t => t.nivel === 'Profesional') || {}).titulo || 'no registrado') + ' — <b>' + esc(rSlot.ev && rSlot.ev.pre ? (rSlot.ev.pre.s === 'A' ? 'afín con la asignatura' : rSlot.ev.pre.s === 'N' ? 'no afín con la asignatura (requiere revisión del Director)' : rSlot.ev.pre.s === 'I' && rSlot.ev.pre.sinReq ? 'el perfil no exige un pregrado específico' : 'afinidad por validar') : '') + '</b></p>' +
-          '<p class="small" style="margin:6px 0 0">' + esc(E.resumenProfesor(profSlot)) + '</p>'
-          : (rSlot.esContinuidad && rSlot.docenteNombre ?
-            '<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><div style="font-size:16px;font-weight:700">' + esc(rSlot.docenteNombre) + ' <span class="tag warn">por continuidad 2026-II</span></div>' +
-            '<div class="small">Carga total: <b>' + carga + ' / ' + S.config.maxHoras + ' h</b> <span class="loadbar"><span class="' + (carga > S.config.maxHoras ? 'full' : '') + '" style="width:' + Math.min(100, carga / S.config.maxHoras * 100) + '%"></span></span></div></div>' +
-            '<p class="small muted" style="margin:10px 0 0">Sin ficha en la base de formación y experiencia — no es posible verificar el cumplimiento del perfil; queda pendiente de validación documental.</p>'
-            : '<div style="font-size:16px;font-weight:700">Por designar</div>')) +
-        '</div></div>'));
+      // Tarjeta del docente propuesto: arriba el nombre y su tipo de asignación (junto al título) y los botones; abajo tres cuadros
+      // (estudios realizados, experiencia y carga total).
+      const tipoTag = rSlot.esContinuidad ? ' <span class="tag warn">por continuidad 2026-II</span>' : (rSlot.manual ? ' <span class="tag warn">asignación manual</span>' : '');
+      const sinFichaCont = !profSlot && rSlot.esContinuidad && rSlot.docenteNombre;
+      const nombreDoc = profSlot ? profSlot.nombre : (sinFichaCont ? rSlot.docenteNombre : null);
+      const notaPre = profSlot ? '<b>Pregrado:</b> ' + esc((profSlot.titulos.find(t => t.nivel === 'Profesional') || {}).titulo || 'no registrado') + ' — <b>' + esc(rSlot.ev && rSlot.ev.pre ? (rSlot.ev.pre.s === 'A' ? 'afín con la asignatura' : rSlot.ev.pre.s === 'N' ? 'no afín con la asignatura (requiere revisión del Director)' : rSlot.ev.pre.s === 'I' && rSlot.ev.pre.sinReq ? 'el perfil no exige un pregrado específico' : 'afinidad por validar') : '') + '</b>' : '';
+      h.push(env('<div class="card"><div class="card-h dp-head"><div class="dp-id"><div class="dp-titulo"><h3>Docente propuesto 2027-I</h3>' +
+        (nombreDoc ? '<span class="dp-nombre">' + esc(nombreDoc) + '</span>' + tipoTag : '<span class="dp-nombre">Por designar</span>') + '</div>' +
+        (profSlot ? '<div class="small muted">' + esc(E.nivelCorrespondencia(rSlot.ev)) + ' · puntaje ' + (rSlot.ev ? rSlot.ev.score : '—') + '/100</div>' : '') +
+        '</div><div class="btn-row">' + acciones.join('') + '</div></div>' +
+        (nombreDoc ? '<div class="dp-grid">' + cuadroEstudios(profSlot, notaPre) + cuadroExperiencia(profSlot) + cuadroCarga(rSlot.docenteId, carga) + '</div>' +
+          (sinFichaCont ? '<div class="card-b" style="padding-top:0">' + dpAviso('Sin ficha en la base de formación y experiencia: no es posible verificar el cumplimiento del perfil; queda pendiente de validación documental.') + '</div>' : '') : '') +
+        '</div>'));
 
       // Observaciones: colapsadas por defecto, cuando hay varias — casos con antecedente/continuidad e
       // historial de bloqueos pueden acumular muchas líneas y antes siempre quedaban abiertas.
@@ -1310,7 +1317,7 @@
         const asigCell = cs.length ? cs.map(c => esc(c.asignatura) + ' <span class="muted">(' + esc(corto(c.programa)) + ')</span>').join('<br>')
           : (p._anteced2026 ? '<span class="muted">2026-II: ' + p._anteced2026.map(esc).join('<br>2026-II: ') + '</span>' : '<span class="muted">—</span>');
         return '<tr class="click" data-p="' + esc(p.id) + '"><td>' + nombreCell + '</td><td class="small">' + (top ? esc(top.nivel + ': ' + top.titulo) + '<br>' : '') + '<span class="muted">' + esc(pre ? pre.titulo : '—') + '</span></td><td class="num">' + (p.exp ? p.exp.docenciaTotal.toFixed(1) : '—') +
-          '</td><td class="small">' + esc(p.estadoBDC) + '</td><td class="nowrap"><span class="loadbar"><span class="' + (h > S.config.maxHoras ? 'full' : '') + '" style="width:' + Math.min(100, h / S.config.maxHoras * 100) + '%"></span></span> <span class="small">' + h + '/' + S.config.maxHoras + ' h</span>' + (h ? '<div class="small muted" title="Las propuestas sin aprobar también reservan horas">' + esc(textoDesglose(p.id)) + '</div>' : '') + '</td><td class="small">' +
+          '</td><td class="small">' + esc(p.estadoBDC) + '</td><td class="nowrap"><span class="loadbar"><span class="' + (h > S.config.maxHoras ? 'full' : '') + '" style="width:' + Math.min(100, h / S.config.maxHoras * 100) + '%"></span></span> <b>' + h + '/' + S.config.maxHoras + ' h</b>' + (h ? '<div class="small dp-desglose" title="Las propuestas sin aprobar también reservan horas">' + esc(textoDesglose(p.id)) + '</div>' : '') + '</td><td class="small">' +
           asigCell + '</td></tr>';
       }).join('') : '<tr><td colspan="6" class="empty">Sin resultados.</td></tr>') + '</tbody>';
     $('#doc-pager').innerHTML = pages > 1 ? '<span>Página ' + (S.docPage + 1) + ' de ' + pages + '</span><div class="btn-row"><button class="btn sm" data-pg="-1"' + (S.docPage ? '' : ' disabled') + '>‹ Anterior</button><button class="btn sm" data-pg="1"' + (S.docPage < pages - 1 ? '' : ' disabled') + '>Siguiente ›</button></div>' : '';
@@ -1380,6 +1387,33 @@
   function textoDesglose(id) {
     const d = desgloseCarga(id);
     return d.tot ? d.apr + ' h aprobadas + ' + d.prop + ' h solo propuestas' : '';
+  }
+  /* ---- Cuadros del docente propuesto (panel de una asignatura): estudios, experiencia y carga ---- */
+  const dpAviso = t => '<div class="dp-aviso">' + esc(t) + '</div>';
+  function cuadroEstudios(p, notaPregrado) {
+    if (!p) return '<div class="dp-box"><h4>Estudios realizados</h4><div class="dp-box-b">' + dpAviso('Falta información: este docente no figura en la base de formación académica cargada, por lo que no se conocen sus estudios.') + '</div></div>';
+    const orden = ['Doctorado', 'Maestría', 'Especialización', 'Profesional'];
+    const rango = n => { const i = orden.indexOf(n); return i < 0 ? orden.length : i; };
+    const ts = (p.titulos || []).slice().sort((a, b) => rango(a.nivel) - rango(b.nivel));
+    const lista = ts.length ? '<ul class="dp-list">' + ts.map(t => '<li><span class="dp-nivel">' + esc(t.nivel === 'Profesional' ? 'Pregrado' : (t.nivel || 'Otro')) + '</span><b>' + esc(t.titulo || 'Sin nombre de título') + '</b>' +
+      '<div class="small muted">' + esc([t.institucion, t.fecha ? 'Año ' + t.fecha : '', t.graduado === true ? 'Graduado' : t.graduado === false ? 'No graduado' : ''].filter(Boolean).join(' · ') || 'Sin más datos') + '</div></li>').join('') + '</ul>'
+      : dpAviso('Falta información: no hay títulos registrados para este docente en la base de formación académica.');
+    const sinPre = ts.length && !ts.some(t => t.nivel === 'Profesional') ? dpAviso('Sin título de pregrado registrado.') : '';
+    return '<div class="dp-box"><h4>Estudios realizados</h4><div class="dp-box-b">' + (notaPregrado ? '<div class="dp-nota">' + notaPregrado + '</div>' : '') + lista + sinPre + '</div></div>';
+  }
+  function cuadroExperiencia(p) {
+    if (!p) return '<div class="dp-box"><h4>Experiencia</h4><div class="dp-box-b">' + dpAviso('Falta información: este docente no figura en la base de experiencia cargada, por lo que no se conoce su experiencia.') + '</div></div>';
+    const x = p.exp;
+    const f = v => (Number(v) || 0).toFixed(1) + ' años';
+    const kv = x ? '<div class="dp-kv"><div><span>Docencia total</span><b>' + f(x.docenciaTotal) + '</b></div><div><span>Universitaria</span><b>' + f(x.docenciaUniv) + '</b></div><div><span>Instituciones educativas</span><b>' + f(x.docenciaIE) + '</b></div><div><span>Investigación / extensión</span><b>' + f(x.investigacion) + '</b></div><div><span>Profesional</span><b>' + f(x.profesional) + '</b></div></div>' +
+        (x.empleadores && x.empleadores.length ? '<div class="small" style="margin-top:8px"><b>Principales empleadores (docencia)</b><ul class="dp-list">' + x.empleadores.map(e => '<li>' + esc(e.nombre) + ' <span class="muted">· ' + (Number(e.anios) || 0).toFixed(1) + ' a.</span></li>').join('') + '</ul></div>' : '<div class="small muted" style="margin-top:8px">Sin empleadores de docencia registrados.</div>')
+      : dpAviso('Falta información: no hay registros de experiencia para este docente en la base cargada.');
+    return '<div class="dp-box"><h4>Experiencia</h4><div class="dp-box-b">' + kv + '<div class="small" style="margin-top:8px">Hoja de vida (BDC): <b>' + esc(p.estadoBDC || 'sin dato') + '</b></div></div></div>';
+  }
+  function cuadroCarga(docId, carga) {
+    const max = S.config.maxHoras, d = textoDesglose(docId);
+    return '<div class="dp-box"><h4>Carga total</h4><div class="dp-box-b"><div class="dp-carga"><b>' + carga + ' / ' + max + ' h</b> <span class="loadbar"><span class="' + (carga > max ? 'full' : '') + '" style="width:' + Math.min(100, carga / max * 100) + '%"></span></span></div>' +
+      (d ? '<div class="dp-asig">Asignaciones de este análisis: ' + esc(d) + '</div>' : '') + '</div></div>';
   }
   function verDocente(id) {
     const p = profPorId().get(id);
