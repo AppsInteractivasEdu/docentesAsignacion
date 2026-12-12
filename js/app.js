@@ -924,18 +924,36 @@
 
     // Fase 7: antecedente 2026-II — va primero porque el Departamento la quiere ver como referencia
     // inmediata, antes incluso de revisar la propuesta 2027-I.
-    if (S.fuentes && S.fuentes.historico7 && r.f7) {
-      const x = r.f7, nombreTipo = { 'continuidad': 'Continuidad desde 2026-II', 'progresión': 'Progresión de PPI ' + (x.nivelOrigen ? E.ROMANO(x.nivelOrigen) : '') + ' a PPI ' + (x.nivelDestino ? E.ROMANO(x.nivelDestino) : ''), 'nueva': 'Nueva asignación', 'pendiente': 'Sin docente propuesto' }[x.tipo] || '';
-      // Los docentes de 2026-II que no continúan se muestran en columnas independientes (una por docente; con barra de
-      // desplazamiento horizontal si son muchos). El listado de profesores 2026-II, el antecedente del propuesto y la carga
-      // total ya no se repiten aquí: están en el encabezado, en el cuadro del docente propuesto y en «Carga total».
+    // En un grupo repartido entre varios docentes, el antecedente y sus botones son los del docente cuya pestaña está abierta.
+    const delGrupo = c.slotsTotal > 1 ? [...cursoPorId().values()].filter(y => y.grupoClave === c.grupoClave).sort((a, b) => a.slot - b.slot) : [c];
+    const cAct = delGrupo.find(y => y.slot === S.slotTab[c.grupoClave]) || delGrupo[0];
+    const rAct = S.an.resultados.get(cAct.id);
+    if (S.fuentes && S.fuentes.historico7 && rAct.f7) {
+      const x = rAct.f7, nombreTipo = { 'continuidad': 'Continuidad desde 2026-II', 'progresión': 'Progresión de PPI ' + (x.nivelOrigen ? E.ROMANO(x.nivelOrigen) : '') + ' a PPI ' + (x.nivelDestino ? E.ROMANO(x.nivelDestino) : ''), 'nueva': 'Nueva asignación', 'pendiente': 'Sin docente propuesto' }[x.tipo] || '';
+      // Una columna por docente de 2026-II que no quedó en la asignatura: quienes el sistema no propuso (con su motivo) y
+      // quienes la dictaron en 2026-II. A todos se les puede elegir, aunque superen el tope: la decisión es del Director.
       const bloq = x.bloqueos || [];
+      const otros = (x.prevDocs || []).filter(d => d.id !== rAct.docenteId && !bloq.some(b => b.id === d.id));
+      const cargaTxt = id => {
+        const h0 = S.an.carga.get(id) || 0, h1 = h0 + (rAct.docenteId === id ? 0 : rAct.horas);
+        return '<div class="small' + (h1 > S.config.maxHoras ? '' : ' muted') + '">Carga actual: ' + h0 + ' h · con esta quedaría en <b>' + h1 + ' h</b>' + (h1 > S.config.maxHoras ? ' <span class="tag warn">supera el tope de ' + S.config.maxHoras + ' h</span>' : '') + '</div>';
+      };
+      const enGrupo = id => delGrupo.find(y => y.id !== cAct.id && S.an.resultados.get(y.id).docenteId === id);
+      const acc = (id, boton) => {
+        const y = enGrupo(id);
+        if (y) return '<div class="small muted">Ya está en este grupo como ' + esc(y.slotNombre || ('Docente ' + y.slot)) + '.</div>';
+        return can('editar') ? '<div class="ant-acc">' + boton + '</div>' : '';
+      };
       const colsBloq = bloq.map(b => '<div class="ant-col"><div class="ant-nombre">' + esc(b.nombre) + '</div>' +
         '<div class="ant-tipo"><span class="tag warn">' + esc(b.t === 'progresión' ? 'Progresión' : 'Continuidad') + ' desde 2026-II</span></div>' +
-        '<div class="ant-motivo">No continúa automáticamente: ' + esc(b.motivo) + '.</div>' +
-        (can('editar') && b.id ? '<div class="ant-acc"><button class="btn sm" data-cont-id="' + esc(b.id) + '" data-cont-nom="' + esc(b.nombre) + '" data-cont-tipo="' + esc(b.t) + '">' + (b.t === 'progresión' ? 'Seleccionar por progresión' : 'Seleccionar por continuidad') + '</button></div>' : '') + '</div>').join('');
-      h.push('<div class="card" style="border-color:rgba(196,135,30,.4)"><div class="card-h" style="background:var(--accent-soft)"><h3>Antecedente 2026-II → Propuesta 2027-I</h3><span class="small"><b>' + esc(nombreTipo) + '</b>' + (x.origen ? ' · desde ' + esc(x.origen.asignatura + ' (' + x.origen.periodo + ')') : '') + '</span></div>' +
-        (bloq.length ? '<div class="ant-cols">' + colsBloq + '</div>' : '') + '</div>');
+        '<div class="ant-motivo">No continúa automáticamente: ' + esc(b.motivo) + '.</div>' + (b.id ? cargaTxt(b.id) +
+        acc(b.id, '<button class="btn sm" data-id="' + cAct.id + '" data-cont-id="' + esc(b.id) + '" data-cont-nom="' + esc(b.nombre) + '" data-cont-tipo="' + esc(b.t) + '">' + (b.t === 'progresión' ? 'Seleccionar por progresión' : 'Seleccionar por continuidad') + '</button>') : '') + '</div>').join('') +
+        otros.map(d => '<div class="ant-col"><div class="ant-nombre">' + esc(d.nombre) + '</div>' +
+        '<div class="ant-tipo"><span class="tag">Dictó esta asignatura en 2026-II' + (d.grupos.length ? ' · grupo ' + esc(d.grupos.join(', ')) : '') + '</span></div>' +
+        '<div class="ant-motivo">No se propone automáticamente; puede asignarlo por decisión suya.' + (profPorId().get(d.id) ? '' : ' Sin ficha en la base de formación y experiencia.') + '</div>' + cargaTxt(d.id) +
+        acc(d.id, '<button class="btn sm" data-id="' + cAct.id + '" data-asignar="' + esc(d.id) + '">Asignar este docente</button>') + '</div>').join('');
+      h.push('<div class="card" style="border-color:rgba(196,135,30,.4)"><div class="card-h" style="background:var(--accent-soft)"><h3>Antecedente 2026-II → Propuesta 2027-I</h3><span class="small"><b>' + esc(nombreTipo) + '</b>' + (x.origen ? ' · desde ' + esc(x.origen.asignatura + ' (' + x.origen.periodo + ')') : '') + (colsBloq && delGrupo.length > 1 ? ' · se elige para ' + esc(cAct.slotNombre || ('Docente ' + cAct.slot)) : '') + '</span></div>' +
+        (colsBloq ? '<div class="ant-cols">' + colsBloq + '</div>' : '') + '</div>');
     }
 
     // Docente(s) asignado(s) + acciones. Cuando el grupo se repartió en varios subgrupos por docente

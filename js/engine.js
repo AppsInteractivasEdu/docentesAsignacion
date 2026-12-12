@@ -1433,7 +1433,13 @@
       // Para continuidad (no para PPI, ver nota junto a filasFacultad más arriba) también se
       // busca antecedente entre las filas de "Facultad Ciencias de la Educación".
       const rowsBusqueda = esPPIReal(c) ? rowsP : rowsP.concat(filasFacultad);
-      f.prev26 = [...new Set(rowsBusqueda.filter(x => mismaAsig(c, x)).map(x => x.nombre))];
+      const filasPrev = rowsBusqueda.filter(x => mismaAsig(c, x));
+      f.prev26 = [...new Set(filasPrev.map(x => x.nombre))];
+      // Los mismos docentes, con su cédula y grupos, para que el panel permita elegir a cualquiera de ellos.
+      f.prevDocs = [...new Set(filasPrev.map(x => x.id))].map(id => {
+        const suyas = filasPrev.filter(x => x.id === id), p = profPorId.get(id);
+        return { id, nombre: p ? p.nombre : suyas[0].nombre, grupos: [...new Set(suyas.map(x => x.grupo).filter(Boolean))] };
+      });
       // Docente sin ficha elegido desde el buscador: su antecedente 2026-II también cuenta.
       const idHist = prof ? prof.id : (r.manual && r.sinFicha && !r.esContinuidad ? r.docenteId : null);
       f.tipo = idHist ? 'nueva' : 'pendiente'; f.origen = null;
