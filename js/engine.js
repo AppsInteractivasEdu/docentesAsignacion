@@ -1161,9 +1161,9 @@
       const r = res.get(c.id);
       if (!o) return;
       if (o.accion === 'por_designar') { r.manual = true; r.docenteId = null; r.forzadoPorDesignar = true; r.motivoManual = o.motivo || ''; }
-      if (o.docenteId && !profPorId.has(o.docenteId) && o.esContinuidad) {
-        // Continuidad desde 2026-II con docente sin ficha en la base: se conserva la selección
-        r.manual = true; r.esContinuidad = true; r.docenteId = o.docenteId;
+      if (o.docenteId && !profPorId.has(o.docenteId) && (o.esContinuidad || o.sinFicha)) {
+        // Docente sin ficha en la base elegido por el Director (por continuidad 2026-II o desde el buscador): se conserva la selección
+        r.manual = true; r.sinFicha = true; r.esContinuidad = !!o.esContinuidad; r.docenteId = o.docenteId;
         r.docenteNombre = o.docenteNombre || o.docenteId; r.motivoManual = o.motivo || '';
         if (o.aprobado) r.aprobado = true;
         // Aunque no tenga ficha, sus horas cuentan para el tope igual que las de cualquier docente.
@@ -1434,9 +1434,11 @@
       // busca antecedente entre las filas de "Facultad Ciencias de la Educación".
       const rowsBusqueda = esPPIReal(c) ? rowsP : rowsP.concat(filasFacultad);
       f.prev26 = [...new Set(rowsBusqueda.filter(x => mismaAsig(c, x)).map(x => x.nombre))];
-      f.tipo = prof ? 'nueva' : 'pendiente'; f.origen = null;
-      if (prof && hist.length) {
-        const mine = rowsBusqueda.filter(x => x.id === prof.id);
+      // Docente sin ficha elegido desde el buscador: su antecedente 2026-II también cuenta.
+      const idHist = prof ? prof.id : (r.manual && r.sinFicha && !r.esContinuidad ? r.docenteId : null);
+      f.tipo = idHist ? 'nueva' : 'pendiente'; f.origen = null;
+      if (idHist && hist.length) {
+        const mine = rowsBusqueda.filter(x => x.id === idHist);
         if (esPPIReal(c)) {
           // Sin "continuidad" para PPI (ver nota en preferidos()): solo progresión desde el nivel anterior.
           const l = nivelPPI(c.asignatura), prev = l === 1 ? 6 : l - 1;
@@ -1460,9 +1462,10 @@
       const obsBloqueos = () => f.bloqueos.map(b => 'No se propone la asignación de ' + b.nombre + ' (' + b.t + ' desde 2026-II): ' + b.motivo.replace(/\.+$/, '') + '.');
 
       if (!perfil) {
-        r.estado = EST.SINP; r.docenteId = r.manual && prof ? r.docenteId : null;
+        const elegido = r.manual && (prof || (r.sinFicha && r.docenteNombre));
+        r.estado = EST.SINP; r.docenteId = elegido ? r.docenteId : null;
         r.observaciones.unshift('Perfil no disponible.');
-        if (r.manual && prof) { r.estado = r.aprobado ? EST.APROB : EST.VALID; r.observaciones.push('Asignación manual sin perfil de referencia: ' + (r.motivoManual || 'sin justificación registrada') + '.'); }
+        if (elegido) { r.estado = r.aprobado ? EST.APROB : EST.VALID; r.observaciones.push('Asignación manual sin perfil de referencia: ' + (r.motivoManual || 'sin justificación registrada') + '.'); }
         return;
       }
       if (r.forzadoPorDesignar) {
@@ -1487,6 +1490,11 @@
       if (!prof && r.esContinuidad && r.docenteNombre) {
         r.estado = r.aprobado ? EST.APROB : EST.PROP;
         r.observaciones.unshift('Caso especial de continuidad desde 2026-II: el docente «' + r.docenteNombre + '» no figura en la base de formación y experiencia cargada, por lo que no es posible verificar el cumplimiento del perfil; se propone de todas formas por continuidad, sujeta a validación documental cuando se cargue su ficha.' + (r.motivoManual ? ' Motivo registrado: ' + r.motivoManual + '.' : ''), ...obsBloqueos());
+        return;
+      }
+      if (!prof && r.manual && r.sinFicha && r.docenteNombre) {
+        r.estado = r.aprobado ? EST.APROB : EST.VALDOC;
+        r.observaciones.unshift('Asignación manual de un docente sin ficha: «' + r.docenteNombre + '» no figura en la base de formación y experiencia cargada, por lo que no es posible verificar el cumplimiento del perfil' + (r.aprobado ? '; se aprueba por decisión del Director del Departamento.' : '; queda pendiente de validación documental.') + (r.motivoManual ? ' Motivo registrado: ' + r.motivoManual + '.' : ''), ...obsBloqueos());
         return;
       }
       if (!prof && f.dir.length) {
@@ -1576,7 +1584,7 @@
         componente: c.componente,
         codigo: c.codigo || 'Sin código en el plan',
         asignatura: c.asignatura,
-        docente: prof ? prof.nombre : (r.esContinuidad && r.docenteNombre ? r.docenteNombre : 'Por designar'),
+        docente: prof ? prof.nombre : (r.docenteId && r.docenteNombre ? r.docenteNombre : 'Por designar'),
         perfilDocente: prof ? resumenProfesor(prof) : '',
         perfilRequerido: perfil ? resumenPerfil(perfil) : 'Perfil no disponible',
         correspondencia: r.ev ? textoCorrespondencia(r.ev) : (perfil ? 'Sin docente con correspondencia verificable.' : 'No evaluable: perfil no disponible.'),

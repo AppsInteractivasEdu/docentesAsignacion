@@ -545,6 +545,7 @@
     S.ds = b.ds; S.meta = b.meta; S.an = b.an; S.filas = b.filas; S.filaPorId = b.filaPorId; S.stats = b.stats; S.qa = b.qa;
     S._pp = S._pf = S._cp = null;
     S._da = null; // se recalcula con cada análisis: ver docentesAntecedentes()
+    S._sf = null; // ídem: ver sinFichaPorId()
     if (S.abierto && !cursoPorId().has(S.abierto)) cerrarDrawer();
     if (sinPintar) return;
     poblarFiltros();
@@ -972,7 +973,7 @@
 
       const acciones = [];
       // «Aprobar asignación»: docente que cumple al menos parcialmente; sin ficha por continuidad; o elegido a mano por el Director aunque «No cumple» (decisión suya, con observación obligatoria).
-      if (can('aprobar') && !rSlot.aprobado && ((profSlot && rSlot.ev && (rSlot.ev.tier > 0 || rSlot.manual)) || (!profSlot && rSlot.esContinuidad && rSlot.docenteNombre))) acciones.push('<button class="btn ok" data-act="aprobar" data-id="' + sid + '">✓ Aprobar asignación</button>');
+      if (can('aprobar') && !rSlot.aprobado && ((profSlot && rSlot.ev && (rSlot.ev.tier > 0 || rSlot.manual)) || (!profSlot && rSlot.docenteId && rSlot.docenteNombre))) acciones.push('<button class="btn ok" data-act="aprobar" data-id="' + sid + '">✓ Aprobar asignación</button>');
       // Progresión de PPI que el sistema propone aunque el docente «No cumple» el perfil: «Aprobar asignación» no aplica
       // (exige cumplimiento); el Director la valida aquí con motivo obligatorio, igual que «Seleccionar por progresión».
       if (can('aprobar') && can('editar') && !rSlot.aprobado && profSlot && rSlot.ev && rSlot.ev.tier === 0 && rSlot.f7 && rSlot.f7.tipo === 'progresión')
@@ -984,15 +985,15 @@
       // Tarjeta del docente propuesto: arriba el nombre y su tipo de asignación (junto al título) y los botones; abajo tres cuadros
       // (estudios realizados, experiencia y carga total).
       const tipoTag = rSlot.esContinuidad ? ' <span class="tag warn">por continuidad 2026-II</span>' : (rSlot.manual ? ' <span class="tag warn">asignación manual</span>' : '');
-      const sinFichaCont = !profSlot && rSlot.esContinuidad && rSlot.docenteNombre;
-      const nombreDoc = profSlot ? profSlot.nombre : (sinFichaCont ? rSlot.docenteNombre : null);
+      const sinFicha = !profSlot && rSlot.docenteId && rSlot.docenteNombre;
+      const nombreDoc = profSlot ? profSlot.nombre : (sinFicha ? rSlot.docenteNombre : null);
       const notaPre = profSlot ? '<b>Pregrado:</b> ' + esc((profSlot.titulos.find(t => t.nivel === 'Profesional') || {}).titulo || 'no registrado') + ' — <b>' + esc(rSlot.ev && rSlot.ev.pre ? (rSlot.ev.pre.s === 'A' ? 'afín con la asignatura' : rSlot.ev.pre.s === 'N' ? 'no afín con la asignatura (requiere revisión del Director)' : rSlot.ev.pre.s === 'I' && rSlot.ev.pre.sinReq ? 'el perfil no exige un pregrado específico' : 'afinidad por validar') : '') + '</b>' : '';
       h.push(env('<div class="card"><div class="card-h dp-head"><div class="dp-id"><div class="dp-titulo"><h3>Docente propuesto 2027-I</h3>' +
         (nombreDoc ? '<span class="dp-nombre">' + esc(nombreDoc) + '</span>' + tipoTag : '<span class="dp-nombre">Por designar</span>') + '</div>' +
         (profSlot ? '<div class="small muted">' + esc(E.nivelCorrespondencia(rSlot.ev)) + ' · puntaje ' + (rSlot.ev ? rSlot.ev.score : '—') + '/100</div>' : '') +
         '</div><div class="btn-row">' + acciones.join('') + '</div></div>' +
         (nombreDoc ? '<div class="dp-grid">' + cuadroEstudios(profSlot, notaPre) + cuadroExperiencia(profSlot) + cuadroCarga(rSlot.docenteId, nombreDoc, carga, sid) + '</div>' +
-          (sinFichaCont ? '<div class="card-b" style="padding-top:0">' + dpAviso('Sin ficha en la base de formación y experiencia: no es posible verificar el cumplimiento del perfil; queda pendiente de validación documental.') + '</div>' : '') : '') +
+          (sinFicha ? '<div class="card-b" style="padding-top:0">' + dpAviso('Sin ficha en la base de formación y experiencia: no es posible verificar el cumplimiento del perfil; queda pendiente de validación documental.') + '</div>' : '') : '') +
         '</div>'));
 
       // Observaciones: colapsadas por defecto, cuando hay varias — casos con antecedente/continuidad e
@@ -1003,17 +1004,18 @@
       // Matriz de correspondencia
       if (perfilSlot) {
         const cands = [];
-        if (profSlot) cands.push({ p: profSlot, rol: rSlot.manual ? 'Asignado' : 'Propuesto' });
+        const elegido = profSlot || (rSlot.docenteId ? sinFichaPorId().get(rSlot.docenteId) : null);
+        if (elegido) cands.push({ p: elegido, rol: rSlot.manual ? 'Asignado' : 'Propuesto' });
         rSlot.alternativas.forEach((a, i) => { const p = profPorId().get(a.id); if (p) cands.push({ p, rol: 'Sugerido ' + (i + 1) + ' · pregrado afín' }); });
         (rSlot.revisionDirector || []).forEach((a, i) => { const p = profPorId().get(a.id); if (p && !cands.some(x => x.p.id === a.id)) cands.push({ p, rol: 'Revisión del Director ' + (i + 1) + ' · posgrado afín' }); });
-        if (S.extraCand && S.extraCand.curso === sid) S.extraCand.ids.forEach(pid => { const p = profPorId().get(pid); if (p && !cands.some(x => x.p.id === pid)) cands.push({ p, rol: 'Consultado' }); });
-        const evs = cands.map(x => ({ x, ev: E.evaluar(perfilSlot, x.p, S.config) }));
+        if (S.extraCand && S.extraCand.curso === sid) S.extraCand.ids.forEach(pid => { const p = docentePorId(pid); if (p && !cands.some(x => x.p.id === pid)) cands.push({ p, rol: 'Consultado' }); });
+        const evs = cands.map(x => ({ x, ev: x.p._sinFicha ? null : E.evaluar(perfilSlot, x.p, S.config) }));
         const filasReq = [['Formación de pregrado', 'pre'], ['Formación posgradual', 'pos'], ['Experiencia docente', 'exp'], ['Experiencia específica', 'expEsp'], ['Experiencia investigativa', 'inv'], ['Competencias', 'comp'], ['Hoja de vida (BDC)', 'bdc']];
         h.push(env('<div class="card"><div class="card-h"><h3>Profesores que cumplen el perfil (matriz de correspondencia)</h3><span class="small muted">' + (rSlot.nIdoneos || 0) + ' cumplen requisitos verificables · ' + (rSlot.nCandidatos || 0) + ' con correspondencia total o parcial</span></div>' +
-          (evs.length ? '<div class="req-top" aria-hidden="true"><div></div></div><div class="table-wrap req-wrap"><table class="t req-table"><thead><tr><th>Requisito</th>' + evs.map(({ x, ev }) => '<th style="min-width:230px;white-space:normal"><div>' + esc(x.rol) + '</div><div style="text-transform:none;color:var(--text);font-size:16px;line-height:1.3;margin:2px 0 3px">' + esc(x.p.nombre) + '</div><div style="text-transform:none" class="small"><span class="score">' + (ev.score != null ? ev.score : '—') + '</span> ' + esc(E.nivelCorrespondencia(ev)) + ' · carga ' + (S.an.carga.get(x.p.id) || 0) + ' h</div>' +
+          (evs.length ? '<div class="req-top" aria-hidden="true"><div></div></div><div class="table-wrap req-wrap"><table class="t req-table"><thead><tr><th>Requisito</th>' + evs.map(({ x, ev }) => '<th style="min-width:230px;white-space:normal"><div>' + esc(x.rol) + '</div><div style="text-transform:none;color:var(--text);font-size:16px;line-height:1.3;margin:2px 0 3px">' + esc(x.p.nombre) + '</div><div style="text-transform:none" class="small"><span class="score">' + (ev && ev.score != null ? ev.score : '—') + '</span> ' + esc(ev ? E.nivelCorrespondencia(ev) : SIN_FICHA) + ' · carga ' + (S.an.carga.get(x.p.id) || 0) + ' h</div>' +
             (can('editar') && x.p.id !== rSlot.docenteId ? '<button class="btn sm" style="margin-top:6px" data-asignar="' + esc(x.p.id) + '" data-id="' + sid + '">Asignar este docente</button>' : '') + '</th>').join('') + '</tr></thead><tbody>' +
-            filasReq.map(([lbl, k]) => '<tr><td>' + lbl + '</td>' + evs.map(({ ev }) => '<td>' + celdaReq(ev[k]) + '</td>').join('') + '</tr>').join('') +
-            (perfilSlot.otros.length ? '<tr><td>Otros requisitos</td>' + evs.map(({ ev }) => '<td class="small">' + esc((ev.otros || []).map(o2 => o2.nombre + ': ' + E.R[o2.s]).join('; ') || '—') + '</td>').join('') + '</tr>' : '') +
+            filasReq.map(([lbl, k]) => '<tr><td>' + lbl + '</td>' + evs.map(({ ev }) => '<td>' + (ev ? celdaReq(ev[k]) : '<span class="muted small">Sin información registrada</span>') + '</td>').join('') + '</tr>').join('') +
+            (perfilSlot.otros.length ? '<tr><td>Otros requisitos</td>' + evs.map(({ ev }) => '<td class="small">' + esc(((ev && ev.otros) || []).map(o2 => o2.nombre + ': ' + E.R[o2.s]).join('; ') || '—') + '</td>').join('') + '</tr>' : '') +
             '</tbody></table></div>' : '<div class="card-b muted">Ningún profesor de la base acredita los requisitos obligatorios de este perfil.</div>') +
           (can('editar') ? '<div class="card-b" style="border-top:1px solid var(--border)"><label class="f">Consultar o asignar otro profesor de la base<input class="inp" id="busca-prof-' + sid + '" type="search" placeholder="Escriba al menos 3 letras del nombre…"></label><div class="cand-list" id="busca-res-' + sid + '" style="margin-top:8px"></div></div>' : '') +
           '</div>'));
@@ -1024,6 +1026,7 @@
         h.push(env('<div class="card"><div class="card-h"><h3>Perfil no disponible</h3></div><div class="card-b">' +
           '<p style="margin-top:0">' + esc(cSlot.perfilNota || 'No se encontró un perfil docente definido para esta asignatura.') + '</p>' +
           (can('editar') && opciones.length ? '<label class="f">Homologar con un perfil existente (decisión académica, queda registrada)<select class="inp" id="hom-sel-' + sid + '"><option value="">— Seleccione —</option>' + opciones.map(p => '<option value="' + p.id + '"' + (sug && sug.id === p.id ? ' selected' : '') + '>' + esc(p.titulo + ' · ' + corto(p.programa)) + '</option>').join('') + '</select></label><div class="btn-row" style="margin-top:8px"><button class="btn primary" data-act="homologar" data-id="' + sid + '" data-hom-sel="hom-sel-' + sid + '">Homologar perfil</button></div>' : '') +
+          (can('editar') ? '<label class="f" style="margin-top:12px">Buscar y asignar un profesor<input class="inp" id="busca-prof-' + sid + '" type="search" placeholder="Escriba al menos 3 letras del nombre…"></label><div class="cand-list" id="busca-res-' + sid + '" style="margin-top:8px"></div>' : '') +
           '</div></div>'));
       }
       if (oSlot.perfilId && can('editar')) h.push(env('<div class="notice info">Esta asignatura usa un perfil homologado manualmente. <button class="btn sm" data-act="quitarhom" data-id="' + sid + '">Quitar homologación</button></div>'));
@@ -1108,6 +1111,29 @@
     return total;
   }
 
+  const SIN_FICHA = 'Sin ficha en la base de profesores';
+  /** Docentes conocidos que NO figuran en la base de formación/experiencia (asignación 2026-II o decisiones ya
+      guardadas). Deben poder buscarse y asignarse en cualquier asignatura, aunque no tengan estudios ni experiencia. */
+  function sinFichaPorId() {
+    if (S._sf) return S._sf;
+    const m = new Map();
+    const agregar = (id, nombre, ref) => {
+      if (!id || !nombre || profPorId().has(id)) return;
+      if (!m.has(id)) m.set(id, { id, nombre, titulos: [], unidades: [], estadoBDC: SIN_FICHA, exp: null, _sinFicha: true, refs: [] });
+      if (ref && !m.get(id).refs.includes(ref)) m.get(id).refs.push(ref);
+    };
+    (fase7Ctx().hist || []).forEach(h => agregar(h.id, h.nombre, h.asignatura + ' · ' + corto(h.programa)));
+    Object.values(S.overrides).forEach(o => agregar(o.docenteId, o.docenteNombre));
+    return (S._sf = m);
+  }
+  /** Ficha del docente; si no tiene, el registro mínimo «sin ficha» (o undefined si no se conoce). */
+  const docentePorId = id => profPorId().get(id) || sinFichaPorId().get(id);
+  /** Lo que recorre el buscador: toda la base más los docentes sin ficha (sin repetir a quien ya está en la base con el mismo nombre). */
+  function docentesBuscables() {
+    const enBase = new Set(S.ds.profesores.map(p => E.norm(p.nombre)));
+    return S.ds.profesores.concat([...sinFichaPorId().values()].filter(p => !enBase.has(E.norm(p.nombre))));
+  }
+
   function buscarProfesor(cursoId, q) {
     const box = $('#busca-res-' + cursoId);
     if (!box) return;
@@ -1116,16 +1142,16 @@
     const c = cursoPorId().get(cursoId);
     const perfil = perfilPorId().get(c.perfilId);
     // Busca en TODA la base (también a quienes hoy no cumplen requisitos) y tolera errores de escritura.
-    const hallados = S.ds.profesores.map(p => ({ p, s: E.norm(p.nombre).includes(q) ? 10 : puntajeNombre(q, p.nombre) })).filter(x => x.s > 0)
+    const hallados = docentesBuscables().map(p => ({ p, s: E.norm(p.nombre).includes(q) ? 10 : puntajeNombre(q, p.nombre) })).filter(x => x.s > 0)
       .sort((a, b) => b.s - a.s || a.p.nombre.localeCompare(b.p.nombre, 'es')).slice(0, 15);
     const res = hallados.map(x => x.p);
     if (!res.length) { box.innerHTML = '<div class="muted small">Sin coincidencias.</div>'; return; }
     const aprox = hallados.some(x => x.s < 10) ? '<div class="muted small">Incluye coincidencias aproximadas, por si hay un error de escritura en el nombre.</div>' : '';
     box.innerHTML = aprox + res.map(p => {
-      const ev = E.evaluar(perfil, p, S.config);
-      const lbl = ev.soloPosgrado ? '<span class="chip st-dir">Pregrado no afín · revisión del Director</span>' : ev.tier === 3 ?'<span class="chip st-aprob">Cumple requisitos verificables</span>' : ev.tier > 0 ? '<span class="chip st-valid">Por validar</span>' : '<span class="chip st-pend">No acredita requisitos obligatorios</span>';
-      return '<div class="cand"><div><div class="n">' + esc(p.nombre) + '</div><div class="small muted">' + esc((p.titulos.filter(t => t.nivel === 'Profesional')[0] || {}).titulo || 'Sin pregrado registrado') + ' · ' + esc(p.estadoBDC) + ' · carga ' + (S.an.carga.get(p.id) || 0) + ' h</div></div><div class="btn-row">' + lbl +
-        '<button class="btn sm" data-ver="' + esc(p.id) + '">Ver en matriz</button><button class="btn sm" data-asg="' + esc(p.id) + '">Asignar</button></div></div>';
+      const ev = perfil && !p._sinFicha ? E.evaluar(perfil, p, S.config) : null;
+      const lbl = p._sinFicha ? '<span class="chip st-valid">Sin ficha · por validar documentos</span>' : !ev ? '' : ev.soloPosgrado ? '<span class="chip st-dir">Pregrado no afín · revisión del Director</span>' : ev.tier === 3 ?'<span class="chip st-aprob">Cumple requisitos verificables</span>' : ev.tier > 0 ? '<span class="chip st-valid">Por validar</span>' : '<span class="chip st-pend">No acredita requisitos obligatorios</span>';
+      return '<div class="cand"><div><div class="n">' + esc(p.nombre) + '</div><div class="small muted">' + esc(p._sinFicha ? 'Sin estudios ni experiencia registrados' + (p.refs.length ? ' · 2026-II: ' + p.refs.slice(0, 3).join('; ') + (p.refs.length > 3 ? '; …' : '') : '') : ((p.titulos.filter(t => t.nivel === 'Profesional')[0] || {}).titulo || 'Sin pregrado registrado') + ' · ' + p.estadoBDC) + ' · carga ' + (S.an.carga.get(p.id) || 0) + ' h</div></div><div class="btn-row">' + lbl +
+        (perfil ? '<button class="btn sm" data-ver="' + esc(p.id) + '">Ver en matriz</button>' : '') + '<button class="btn sm" data-asg="' + esc(p.id) + '">Asignar</button></div></div>';
     }).join('');
     $$('[data-ver]', box).forEach(b => b.onclick = () => { S.extraCand = { curso: cursoId, ids: [...((S.extraCand && S.extraCand.curso === cursoId) ? S.extraCand.ids : []), b.dataset.ver] }; abrirDetalle(S.abierto, true); });
     $$('[data-asg]', box).forEach(b => b.onclick = () => asignarDocente(cursoId, b.dataset.asg));
@@ -1133,13 +1159,15 @@
 
   async function asignarDocente(cursoId, profId) {
     if (!can('editar')) return;
-    const c = cursoPorId().get(cursoId), r = S.an.resultados.get(cursoId), p = profPorId().get(profId);
+    const c = cursoPorId().get(cursoId), r = S.an.resultados.get(cursoId), p = docentePorId(profId);
     const perfil = c.perfilId ? perfilPorId().get(c.perfilId) : null;
-    const ev = perfil ? E.evaluar(perfil, p, S.config) : null;
+    const ev = perfil && !p._sinFicha ? E.evaluar(perfil, p, S.config) : null;
     const cargaAct = (S.an.carga.get(profId) || 0);
     const nueva = cargaAct + r.horas;
     const avisos = [];
+    if (p._sinFicha) avisos.push('El docente no figura en la base de formación y experiencia: no es posible verificar su perfil. La asignación quedará «Pendiente de validación documental» y el Director puede aprobarla.');
     if (!perfil) avisos.push('La asignatura no tiene perfil de referencia.');
+    else if (p._sinFicha) { /* sin datos para contrastar */ }
     else if (ev.pre && ev.pre.s !== 'A' && !ev.pre.sinReq) avisos.push('El pregrado del profesor NO es afín con la asignatura. Solo debe asignarse con la decisión expresa del Director del Departamento; regístrela en el motivo.');
     else if (ev.tier === 0) avisos.push('El profesor NO acredita los requisitos obligatorios verificables del perfil. La asignación quedará como «Pendiente de validación» y no podrá aprobarse.');
     else if (ev.tier < 3) avisos.push('El profesor tiene requisitos con afinidad por validar o información insuficiente; la asignación quedará «Pendiente de validación».');
@@ -1153,8 +1181,12 @@
       validar: d => (!d.motivo || d.motivo.trim().length < 5) ? 'Indique el motivo de la modificación (mínimo 5 caracteres).' : (nueva > S.config.maxHoras && !d.confirmaTope ? 'Marque la casilla para confirmar que supera el tope de horas.' : null),
     });
     if (!v) return;
-    const antes = r.docenteId ? (profPorId().get(r.docenteId) || {}).nombre : 'Por designar';
-    S.overrides[cursoId] = Object.assign({}, S.overrides[cursoId] || {}, { docenteId: profId, docenteNombre: p.nombre, accion: 'asignar', aprobado: false, motivo: v.motivo.trim(), usuario: S.user.usuario, fecha: Date.now() });
+    const antes = r.docenteId ? (profPorId().get(r.docenteId) || {}).nombre || r.docenteNombre : 'Por designar';
+    const nuevo = Object.assign({}, S.overrides[cursoId] || {}, { docenteId: profId, docenteNombre: p.nombre, accion: 'asignar', aprobado: false, motivo: v.motivo.trim(), usuario: S.user.usuario, fecha: Date.now() });
+    // Una elección nueva no hereda la marca de continuidad ni la de «sin ficha» de la decisión anterior.
+    delete nuevo.esContinuidad; delete nuevo.tipoContinuidad; delete nuevo.sinFicha;
+    if (p._sinFicha) nuevo.sinFicha = true;
+    S.overrides[cursoId] = nuevo;
     await registrar({ accion: 'Cambio de docente', cursoId, programa: c.programa, asignatura: c.asignatura, antes, despues: p.nombre, motivo: v.motivo.trim() });
     await guardarDecisiones('Cambio de docente: ' + c.asignatura);
     recalcular();
@@ -1209,8 +1241,10 @@
     const idsPerfil = c.ofertaId ? S.ds.cursos.filter(x => x.ofertaId === c.ofertaId).map(x => x.id) : [id];
     if (act === 'aprobar') {
       const nombreAprobar = prof ? prof.nombre : r.docenteNombre;
-      const sinCumplir = !!(prof && r.ev && r.ev.tier === 0); // elegido a mano aunque «No cumple» el perfil: decisión expresa del Director
-      const v = await modal({ titulo: 'Aprobar asignación', ok: 'Aprobar', html: '<div>Se aprobará la asignación de <b>' + esc(nombreAprobar) + '</b> a <b>' + esc(c.asignatura) + '</b>. La decisión se conservará en futuras actualizaciones y exportaciones.</div>' + (r.estado === EST.VALID ? '<div class="notice" style="margin:0">La asignación estaba pendiente de validación: confirme que verificó los requisitos señalados.</div>' : '') + (sinCumplir ? '<div class="notice" style="margin:8px 0 0"><b>El docente no acredita los requisitos obligatorios verificables del perfil.</b> Si lo aprueba, queda como decisión expresa del Director de Departamento; indique el motivo.</div>' : '') + (!prof && r.esContinuidad ? '<div class="notice" style="margin:0">Este docente no figura en la base de formación y experiencia; se aprueba como caso especial de continuidad desde 2026-II.</div>' : '') + '<label class="f">Observación ' + (sinCumplir ? '(obligatoria)' : '(opcional)') + '<textarea class="inp" name="motivo"></textarea></label>',
+      // elegido a mano aunque «No cumple» el perfil, o sin ficha para verificarlo: decisión expresa del Director
+      const manualSinFicha = !prof && r.manual && !r.esContinuidad;
+      const sinCumplir = manualSinFicha || !!(prof && r.ev && r.ev.tier === 0);
+      const v = await modal({ titulo: 'Aprobar asignación', ok: 'Aprobar', html: '<div>Se aprobará la asignación de <b>' + esc(nombreAprobar) + '</b> a <b>' + esc(c.asignatura) + '</b>. La decisión se conservará en futuras actualizaciones y exportaciones.</div>' + (r.estado === EST.VALID ? '<div class="notice" style="margin:0">La asignación estaba pendiente de validación: confirme que verificó los requisitos señalados.</div>' : '') + (sinCumplir ? '<div class="notice" style="margin:8px 0 0"><b>' + (manualSinFicha ? 'El docente no figura en la base de formación y experiencia: no es posible verificar el perfil.' : 'El docente no acredita los requisitos obligatorios verificables del perfil.') + '</b> Si lo aprueba, queda como decisión expresa del Director de Departamento; indique el motivo.</div>' : '') + (!prof && r.esContinuidad ? '<div class="notice" style="margin:0">Este docente no figura en la base de formación y experiencia; se aprueba como caso especial de continuidad desde 2026-II.</div>' : '') + '<label class="f">Observación ' + (sinCumplir ? '(obligatoria)' : '(opcional)') + '<textarea class="inp" name="motivo"></textarea></label>',
         validar: d => sinCumplir && (!d.motivo || d.motivo.trim().length < 5) ? 'Indique el motivo (mínimo 5 caracteres).' : null });
       if (!v) return;
       S.overrides[id] = Object.assign({}, o, { docenteId: prof ? prof.id : r.docenteId, docenteNombre: nombreAprobar, aprobado: true, motivoAprobacion: v.motivo, usuario: S.user.usuario, fecha: Date.now() });

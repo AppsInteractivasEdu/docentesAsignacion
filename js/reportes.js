@@ -120,7 +120,7 @@
       lista.forEach(x => {
         const p = profPorId.get(x.id);
         if (!p) {
-          if (x.id === r.docenteId && r.esContinuidad && r.docenteNombre) out.push(Object.assign({}, base, { rol: x.rol, docente: r.docenteNombre + ' (caso especial de continuidad, sin ficha en la base)', puntaje: '', nivel: '', carga: ctx.an.carga.get(x.id) || 0 }));
+          if (x.id === r.docenteId && r.docenteNombre) out.push(Object.assign({}, base, { rol: x.rol, docente: r.docenteNombre + (r.esContinuidad ? ' (caso especial de continuidad, sin ficha en la base)' : ' (elegido por el Director, sin ficha en la base)'), puntaje: '', nivel: '', carga: ctx.an.carga.get(x.id) || 0 }));
           return;
         }
         const ev = Engine.evaluar(perfil, p, ctx.an.config);
