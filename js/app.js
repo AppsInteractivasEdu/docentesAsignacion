@@ -991,7 +991,7 @@
         (nombreDoc ? '<span class="dp-nombre">' + esc(nombreDoc) + '</span>' + tipoTag : '<span class="dp-nombre">Por designar</span>') + '</div>' +
         (profSlot ? '<div class="small muted">' + esc(E.nivelCorrespondencia(rSlot.ev)) + ' · puntaje ' + (rSlot.ev ? rSlot.ev.score : '—') + '/100</div>' : '') +
         '</div><div class="btn-row">' + acciones.join('') + '</div></div>' +
-        (nombreDoc ? '<div class="dp-grid">' + cuadroEstudios(profSlot, notaPre) + cuadroExperiencia(profSlot) + cuadroCarga(rSlot.docenteId, carga) + '</div>' +
+        (nombreDoc ? '<div class="dp-grid">' + cuadroEstudios(profSlot, notaPre) + cuadroExperiencia(profSlot) + cuadroCarga(rSlot.docenteId, nombreDoc, carga, sid) + '</div>' +
           (sinFichaCont ? '<div class="card-b" style="padding-top:0">' + dpAviso('Sin ficha en la base de formación y experiencia: no es posible verificar el cumplimiento del perfil; queda pendiente de validación documental.') + '</div>' : '') : '') +
         '</div>'));
 
@@ -1057,6 +1057,13 @@
     });
     $$('#dr-body [data-act]').forEach(b => b.onclick = () => accion(b.dataset.act, b.dataset.id || id, b.dataset.homSel));
     $$('#dr-body [data-asignar]').forEach(b => b.onclick = () => asignarDocente(b.dataset.id || id, b.dataset.asignar));
+    // Cuadro «Carga total» del docente propuesto: abrir otra de sus asignaturas y «Quitar» (una o todas las automáticas).
+    $$('#dr-body .dp-box [data-c]').forEach(a => a.onclick = e => { e.preventDefault(); abrirDetalle(a.dataset.c); });
+    $$('#dr-body .dp-box [data-quitar]').forEach(b => b.onclick = () => { const bx = b.closest('[data-doc]'); quitarAsignaciones(bx.dataset.doc, bx.dataset.docNom, [b.dataset.quitar], false); });
+    $$('#dr-body .dp-box [data-quitar-todas]').forEach(b => b.onclick = () => {
+      const bx = b.closest('[data-doc]'), cs = ((S.an.asignados.get(bx.dataset.doc)) || []).map(cid => cursoPorId().get(cid));
+      quitarAsignaciones(bx.dataset.doc, bx.dataset.docNom, cs.filter(c => c && esAutomatica(c.id)).map(c => c.id), false);
+    });
     $$('#dr-body [data-cont-id]').forEach(b => b.onclick = () => asignarPorContinuidad(b.dataset.id || id, b.dataset.contId, b.dataset.contNom, b.dataset.contTipo));
     $$('#dr-body [id^="busca-prof-"]').forEach(bp => {
       const sid2 = bp.id.slice('busca-prof-'.length);
@@ -1347,10 +1354,11 @@
     }, 50);
   }
   /** Quita al docente asignaturas que el sistema le propuso: cada una queda «Por designar» (libera su carga), con motivo, historial y guardado compartido. */
-  async function quitarAsignaciones(docId, docNombre, ids) {
+  async function quitarAsignaciones(docId, docNombre, ids, volver = true) {
+    // volver: reabre la ventana del docente al terminar (desde «Docentes»); desde el panel de una asignatura no se abre.
     if (!can('editar')) return;
     ids = ids.filter(cid => S.an.resultados.get(cid) && cursoPorId().get(cid));
-    if (!ids.length) { toast('No hay asignaturas para quitar.', true); return verDocente(docId); }
+    if (!ids.length) { toast('No hay asignaturas para quitar.', true); return volver ? verDocente(docId) : undefined; }
     const cursos = ids.map(cid => cursoPorId().get(cid));
     const horas = ids.reduce((s, cid) => s + (S.an.resultados.get(cid).horas || 0), 0);
     const decididas = ids.filter(cid => tipoAsignacion(cid) !== 'automática');
@@ -1363,7 +1371,7 @@
         '<label class="f">Motivo (obligatorio)<textarea class="inp" name="motivo" placeholder="Por qué se le quita (p. ej. liberar carga)…"></textarea></label>',
       validar: d => (!d.motivo || d.motivo.trim().length < 5) ? 'Indique el motivo (mínimo 5 caracteres).' : null,
     });
-    if (!v) return verDocente(docId);
+    if (!v) return volver ? verDocente(docId) : undefined;
     const motivo = v.motivo.trim();
     for (const c of cursos) {
       const o = S.overrides[c.id] || {};
@@ -1375,7 +1383,7 @@
     await guardarDecisiones('Quitar asignaturas a ' + docNombre);
     recalcular();
     toast(ids.length + (ids.length > 1 ? ' asignaturas quitadas' : ' asignatura quitada') + ' a ' + docNombre + '.');
-    verDocente(docId);
+    if (volver) verDocente(docId);
   }
   /** Horas de un docente separadas en aprobadas y solo propuestas (las propuestas también reservan carga). */
   function desgloseCarga(id) {
@@ -1410,10 +1418,16 @@
       : dpAviso('Falta información: no hay registros de experiencia para este docente en la base cargada.');
     return '<div class="dp-box"><h4>Experiencia</h4><div class="dp-box-b">' + kv + '<div class="small" style="margin-top:8px">Hoja de vida (BDC): <b>' + esc(p.estadoBDC || 'sin dato') + '</b></div></div></div>';
   }
-  function cuadroCarga(docId, carga) {
+  function cuadroCarga(docId, docNombre, carga, cursoActual) {
     const max = S.config.maxHoras, d = textoDesglose(docId);
-    return '<div class="dp-box"><h4>Carga total</h4><div class="dp-box-b"><div class="dp-carga"><b>' + carga + ' / ' + max + ' h</b> <span class="loadbar"><span class="' + (carga > max ? 'full' : '') + '" style="width:' + Math.min(100, carga / max * 100) + '%"></span></span></div>' +
-      (d ? '<div class="dp-asig">Asignaciones de este análisis: ' + esc(d) + '</div>' : '') + '</div></div>';
+    // Asignaturas del docente en este análisis (aprobadas y propuestas), con «Quitar» como en la pestaña «Docentes».
+    const cs = ((S.an && S.an.asignados.get(docId)) || []).map(cid => cursoPorId().get(cid)).filter(Boolean);
+    const lista = cs.length ? barraQuitar(cs) + '<ul class="dp-list dp-asigs">' + cs.map(c => '<li>' +
+      (c.id === cursoActual ? '<b>' + esc(nombreCurso(c)) + '</b> <span class="tag grupo">esta asignatura</span>' : '<a href="#" data-c="' + c.id + '">' + esc(nombreCurso(c)) + '</a>') +
+      '<div class="small muted">' + esc(corto(c.programa)) + ' · ' + esc(S.an.resultados.get(c.id).estado) + '</div>' + botonQuitar(c.id) + '</li>').join('') + '</ul>' : '';
+    return '<div class="dp-box" data-doc="' + esc(docId || '') + '" data-doc-nom="' + esc(docNombre || '') + '"><h4>Carga total</h4><div class="dp-box-b"><div class="dp-carga"><b>' + carga + ' / ' + max + ' h</b> <span class="loadbar"><span class="' + (carga > max ? 'full' : '') + '" style="width:' + Math.min(100, carga / max * 100) + '%"></span></span></div>' +
+      (d ? '<div class="dp-asig">Asignaciones de este análisis: ' + esc(d) + '</div>' : '') +
+      (cs.length ? '<div class="dp-sub">Asignaturas asignadas (' + cs.length + ')</div>' + lista : '') + '</div></div>';
   }
   function verDocente(id) {
     const p = profPorId().get(id);

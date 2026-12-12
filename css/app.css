@@ -1079,6 +1079,10 @@ ul.obs li { margin-bottom: 6px; line-height: 1.45; }
 .dp-aviso { padding: 8px 10px; border-radius: 8px; background: var(--warn-soft); color: var(--warn); border: 1px solid rgba(150,97,10,.25); font-size: 13px; font-weight: 600; margin-top: 4px; }
 .dp-carga { font-size: 16px; }
 .dp-asig { margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: var(--primary-soft); color: var(--text); border: 1px solid var(--border); font-size: 14px; font-weight: 800; }
+.dp-box[data-doc] .dp-box-b { max-height: none; }
+.dp-sub { margin: 14px 0 4px; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.dp-asigs li { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; }
+.dp-asigs li > div.small { flex-basis: 100%; }
 /* Antecedente 2026-II: un docente por columna, con desplazamiento horizontal si son muchos */
 .ant-cols { display: flex; overflow-x: auto; overscroll-behavior-x: contain; padding-bottom: 2px; }
 .ant-col { flex: 1 0 270px; max-width: 420px; display: flex; flex-direction: column; gap: 8px; padding: 14px 18px 16px; border-left: 1px solid var(--border-2, var(--border)); }
