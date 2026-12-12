@@ -1591,15 +1591,16 @@
       '<label class="f">Horas semanales estimadas por crédito<input class="inp" type="number" min="0.5" max="4" step="0.5" id="cfg-hpc" value="' + cfg.horasPorCredito + '"' + dis + '></label>' +
       '<div class="f">Planes incluidos en la asignación automática' + ['Plan de transición', 'Plan anterior'].map(p => '<label style="font-weight:400;color:var(--text)"><input type="checkbox" data-plan="' + p + '"' + (cfg.planesAsignables.includes(p) ? ' checked' : '') + dis + '> ' + p + '</label>').join('') + '</div>' +
       '<label style="font-weight:400"><input type="checkbox" id="cfg-bdc"' + (cfg.excluirNoCumpleBDC ? ' checked' : '') + dis + '> Excluir hojas de vida con estado «No Cumple Requisitos» en la BDC</label>' +
+      '<label style="font-weight:400"><input type="checkbox" id="cfg-solocont"' + (cfg.soloContinuidad ? ' checked' : '') + dis + '> <b>Proponer solo continuidad y progresión</b> (el sistema no propone docentes «nuevos»: lo que no continúa desde 2026-II queda «Pendiente por designar»). Sus asignaciones manuales y aprobadas no cambian. Esta opción se guarda en este navegador.</label>' +
       (can('config') ? '<div><button class="btn primary" id="cfg-save">Guardar y recalcular</button></div>' : '') +
       '<div class="small muted">Las horas de cada asignatura se estiman como créditos × horas por crédito. Las asignaturas cuya carga supere el tope quedan «Pendiente por designar» con la indicación de distribuirlas por grupos.</div></div>';
     const sv = $('#cfg-save');
     if (sv) sv.onclick = async () => {
-      const n = { maxHoras: Math.max(1, +$('#cfg-max').value || 8), horasPorCredito: Math.max(0.5, +$('#cfg-hpc').value || 1), planesAsignables: $$('[data-plan]').filter(x => x.checked).map(x => x.dataset.plan), excluirNoCumpleBDC: $('#cfg-bdc').checked };
-      const antes = JSON.stringify({ maxHoras: cfg.maxHoras, horasPorCredito: cfg.horasPorCredito, planes: cfg.planesAsignables, excluir: cfg.excluirNoCumpleBDC });
+      const n = { maxHoras: Math.max(1, +$('#cfg-max').value || 8), horasPorCredito: Math.max(0.5, +$('#cfg-hpc').value || 1), planesAsignables: $$('[data-plan]').filter(x => x.checked).map(x => x.dataset.plan), excluirNoCumpleBDC: $('#cfg-bdc').checked, soloContinuidad: $('#cfg-solocont').checked };
+      const antes = JSON.stringify({ maxHoras: cfg.maxHoras, horasPorCredito: cfg.horasPorCredito, planes: cfg.planesAsignables, excluir: cfg.excluirNoCumpleBDC, soloContinuidad: !!cfg.soloContinuidad });
       S.config = Object.assign({}, S.config, n);
       await Store.set('config', S.config);
-      await registrar({ accion: 'Cambio de configuración', antes, despues: JSON.stringify({ maxHoras: n.maxHoras, horasPorCredito: n.horasPorCredito, planes: n.planesAsignables, excluir: n.excluirNoCumpleBDC }) });
+      await registrar({ accion: 'Cambio de configuración', antes, despues: JSON.stringify({ maxHoras: n.maxHoras, horasPorCredito: n.horasPorCredito, planes: n.planesAsignables, excluir: n.excluirNoCumpleBDC, soloContinuidad: n.soloContinuidad }) });
       await snapshot('Cambio de configuración');
       S.cache = {};
       loading(true, 'Recalculando…'); await tick(); recalcular(); loading(false);

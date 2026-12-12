@@ -40,6 +40,7 @@
     horasPorCredito: 1,        // horas semanales estimadas por crédito
     planesAsignables: ['Plan de transición', 'Plan anterior'],
     excluirNoCumpleBDC: true,  // excluir hojas de vida con estado "No Cumple Requisitos"
+    soloContinuidad: false,    // true: solo se proponen continuidad y progresión (2026-II); el resto queda «Por designar»
     maxAlternativas: 5,
   };
 
@@ -1356,7 +1357,7 @@
         add(sf.id, c);
         f.bloqueos = f.bloqueos.filter(b => b.id !== sf.id);
       }
-      if (pasada === 2 && !elegible) {
+      if (pasada === 2 && !elegible && !cfg.soloContinuidad) {
         const cand = info.lista.filter(x => x.ev.tier >= 1 && cabe(x) && !conOtroGrupo(x.id, c));
         elegible = cand.find(x => preAfin(x) && !hermanoYaTiene(c, x.id)) || cand.find(preAfin) || null;
         if (!elegible) {
@@ -1490,7 +1491,7 @@
       }
       if (!prof && f.dir.length) {
         r.estado = EST.DIR;
-        r.observaciones.unshift('Ningún docente con pregrado afín a la asignatura está disponible. No se asigna automáticamente: candidatos con posgrado afín que deben ser revisados manualmente por el Director del Departamento: ' + f.dir.slice(0, 5).map(x => profPorId.get(x.id).nombre + ' (pregrado: ' + (tituloPre(x.id) || 'no registrado') + ')').join('; ') + '. Si el Director lo autoriza, asígnelo desde la matriz de correspondencia.', ...obsBloqueos());
+        r.observaciones.unshift((cfg.soloContinuidad ? 'Configuración activa «Proponer solo continuidad y progresión»: solo se consideran docentes de 2026-II. ' : '') + 'Ningún docente con pregrado afín a la asignatura está disponible. No se asigna automáticamente: candidatos con posgrado afín que deben ser revisados manualmente por el Director del Departamento: ' + f.dir.slice(0, 5).map(x => profPorId.get(x.id).nombre + ' (pregrado: ' + (tituloPre(x.id) || 'no registrado') + ')').join('; ') + '. Si el Director lo autoriza, asígnelo desde la matriz de correspondencia.', ...obsBloqueos());
         return;
       }
       if (!prof && f.doc.length) {
@@ -1500,6 +1501,10 @@
       }
       if (!prof) {
         r.estado = EST.PEND;
+        if (cfg.soloContinuidad && !r.excedeTope) {
+          r.observaciones.unshift('Configuración activa «Proponer solo continuidad y progresión»: esta asignatura no tiene docente de 2026-II que continúe, por lo que no se propone ninguno automáticamente. El Director puede asignarla manualmente (matriz, búsqueda o «Seleccionar por progresión»).', ...(f.bloqueos.length ? obsBloqueos() : []));
+          return;
+        }
         if (f.bloqueos.length) r.observaciones.unshift(...obsBloqueos());
         if (r.excedeTope && c.repartoDocentes > 1) r.observaciones.unshift('La parte de cada docente (' + r.horas + ' h) supera el tope de ' + cfg.maxHoras + ' h; el Director de Departamento puede asignarla manualmente. Profesores idóneos identificados: ' + (r.nIdoneos || 0) + '.');
         else if (r.excedeTope) r.observaciones.unshift('La carga estimada de la asignatura (' + r.horas + ' h) supera el tope de ' + cfg.maxHoras + ' h por docente; requiere distribución por grupos o definición de horas de acompañamiento. Profesores idóneos identificados: ' + (r.nIdoneos || 0) + '.');
