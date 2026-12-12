@@ -607,7 +607,7 @@
       loading(true, 'Generando formato de necesidades…');
       await tick();
       try {
-        // Docente propuesto o aprobado en la Asignación 2027-I para cada grupo (se calcula aunque se esté en otra vista).
+        // Docente APROBADO en la Asignación 2027-I para cada grupo (se calcula aunque se esté en otra vista). Los propuestos sin aprobar no se escriben.
         if (S.O && !S.O.an) calcularConjunto(S.O);
         const docentes = new Map(), horasGrupo = new Map();
         ((S.O && S.O.filas) || []).forEach(f => {
@@ -616,6 +616,7 @@
           // Horas de la asignatura en ese grupo: las de cada docente/subgrupo (si todas son iguales, un solo número).
           if (f.horas != null && f.horas !== '') { const l = horasGrupo.get(k) || []; l.push(Number(f.horas)); horasGrupo.set(k, l); }
           if (!f.docente || f.docente === 'Por designar') return;
+          if (f.estado !== EST.APROB) return; // solo docentes aprobados; las propuestas sin aprobar quedan en blanco
           docentes.set(k, docentes.has(k) ? docentes.get(k) + ' / ' + f.docente : f.docente);
         });
         const horas = new Map([...horasGrupo].map(([k, l]) => [k, l.every(x => x === l[0]) ? l[0] : l.join(' / ')]));
