@@ -458,6 +458,26 @@
       if (primera) { S.cache = {}; if (S.ds) recalcular(); }
       if (S.tab === 'archivos') renderArchivos();
     }, e => { S.sync = Object.assign(S.sync || { soloLocal: [] }, e); if (S.tab === 'archivos' && S.ds) renderArchivos(); });
+    window.Sync.conectarConfig(aplicarConfigRemota);
+  }
+  /** Configuración compartida (tope de horas, solo continuidad, etc.): lo que guarde el Director en un equipo llega a los demás. */
+  const soloCamposCfg = c => JSON.stringify(window.Sync.CAMPOS_CFG.map(k => (c && c[k] !== undefined) ? c[k] : null));
+  async function aplicarConfigRemota(cfg) {
+    if (S.sync) S.sync.configRemota = !!cfg;
+    if (cfg && soloCamposCfg(cfg) !== soloCamposCfg(S.config)) {
+      S.config = Object.assign({}, E.DEFAULT_CONFIG, S.config, cfg);
+      await Store.set('config', S.config);
+      S.cache = {}; if (S.ds) recalcular();
+      toast('La configuración se actualizó desde Firebase (guardada en otro equipo).');
+    }
+    if (S.tab === 'archivos' && S.ds) renderArchivos();
+  }
+  /** Guarda la configuración en el navegador y, si hay sesión de Firebase del Director, la comparte. */
+  async function guardarConfig() {
+    await Store.set('config', S.config);
+    if (!window.Sync || !window.Sync.configConectada()) return;
+    try { await window.Sync.empujarConfig(S.config, S.user && S.user.usuario); if (S.sync) S.sync.configRemota = true; }
+    catch (e) { console.warn('Configuración: no se pudo compartir.', e); toast('La configuración quedó en este navegador, pero no se pudo compartir por Firebase (' + ((e && e.code === 'permission-denied') ? 'faltan las reglas de «asignacionConfig» o la cuenta no es la del Director' : (e.message || e)) + ').', true); }
   }
   function htmlSync() {
     const s = S.sync;
@@ -1591,7 +1611,8 @@
       '<label class="f">Horas semanales estimadas por crédito<input class="inp" type="number" min="0.5" max="4" step="0.5" id="cfg-hpc" value="' + cfg.horasPorCredito + '"' + dis + '></label>' +
       '<div class="f">Planes incluidos en la asignación automática' + ['Plan de transición', 'Plan anterior'].map(p => '<label style="font-weight:400;color:var(--text)"><input type="checkbox" data-plan="' + p + '"' + (cfg.planesAsignables.includes(p) ? ' checked' : '') + dis + '> ' + p + '</label>').join('') + '</div>' +
       '<label style="font-weight:400"><input type="checkbox" id="cfg-bdc"' + (cfg.excluirNoCumpleBDC ? ' checked' : '') + dis + '> Excluir hojas de vida con estado «No Cumple Requisitos» en la BDC</label>' +
-      '<label style="font-weight:400"><input type="checkbox" id="cfg-solocont"' + (cfg.soloContinuidad ? ' checked' : '') + dis + '> <b>Proponer solo continuidad y progresión</b> (el sistema no propone docentes «nuevos»: lo que no continúa desde 2026-II queda «Pendiente por designar»). Sus asignaciones manuales y aprobadas no cambian. Esta opción se guarda en este navegador.</label>' +
+      '<label style="font-weight:400"><input type="checkbox" id="cfg-solocont"' + (cfg.soloContinuidad ? ' checked' : '') + dis + '> <b>Proponer solo continuidad y progresión</b> (el sistema no propone docentes «nuevos»: lo que no continúa desde 2026-II queda «Pendiente por designar»). Sus asignaciones manuales y aprobadas no cambian.</label>' +
+      '<div class="small muted">' + (window.Sync && window.Sync.configConectada() ? (S.sync && S.sync.configRemota ? '<b>Configuración compartida por Firebase:</b> lo que guarde aquí lo verán los demás equipos al iniciar sesión.' : 'La configuración aún no está en Firebase: al pulsar «Guardar y recalcular» se compartirá con los demás equipos.') : 'Sin sesión de Firebase del Director de Departamento: la configuración queda solo en este navegador.') + '</div>' +
       (can('config') ? '<div><button class="btn primary" id="cfg-save">Guardar y recalcular</button></div>' : '') +
       '<div class="small muted">Las horas de cada asignatura se estiman como créditos × horas por crédito. Las asignaturas cuya carga supere el tope quedan «Pendiente por designar» con la indicación de distribuirlas por grupos.</div></div>';
     const sv = $('#cfg-save');
@@ -1599,7 +1620,7 @@
       const n = { maxHoras: Math.max(1, +$('#cfg-max').value || 8), horasPorCredito: Math.max(0.5, +$('#cfg-hpc').value || 1), planesAsignables: $$('[data-plan]').filter(x => x.checked).map(x => x.dataset.plan), excluirNoCumpleBDC: $('#cfg-bdc').checked, soloContinuidad: $('#cfg-solocont').checked };
       const antes = JSON.stringify({ maxHoras: cfg.maxHoras, horasPorCredito: cfg.horasPorCredito, planes: cfg.planesAsignables, excluir: cfg.excluirNoCumpleBDC, soloContinuidad: !!cfg.soloContinuidad });
       S.config = Object.assign({}, S.config, n);
-      await Store.set('config', S.config);
+      await guardarConfig();
       await registrar({ accion: 'Cambio de configuración', antes, despues: JSON.stringify({ maxHoras: n.maxHoras, horasPorCredito: n.horasPorCredito, planes: n.planesAsignables, excluir: n.excluirNoCumpleBDC, soloContinuidad: n.soloContinuidad }) });
       await snapshot('Cambio de configuración');
       S.cache = {};
@@ -1654,6 +1675,7 @@
           if (d.users && d.users.length) S.users = d.users;
           if (d.fuentes) { S.fuentes = d.fuentes; S.archivos = d.archivos || []; S.fuentesMod = true; await Store.set('fuentes', S.fuentes); await Store.set('archivos', S.archivos); }
           await Promise.all([Store.set('overrides', S.overrides), Store.set('config', S.config), Store.set('log', S.log), Store.set('users', S.users), Store.set('snapshots', S.snapshots)]);
+          await guardarConfig();
           await registrar({ accion: 'Restauración desde respaldo', despues: f.name });
           loading(true, 'Recalculando…'); await tick(); await reconstruir(); poblarFiltros(); loading(false);
           toast('Respaldo restaurado.');
@@ -1671,7 +1693,7 @@
       const s = S.snapshots[+b.dataset.snap];
       if (!await confirmar('Restaurar punto', 'Se restaurarán las decisiones y la configuración del ' + esc(fmtF(s.fecha)) + ' (' + esc(s.motivo) + ').', 'Restaurar')) return;
       S.overrides = JSON.parse(JSON.stringify(s.overrides)); S.config = Object.assign({}, E.DEFAULT_CONFIG, s.config);
-      await Store.set('overrides', S.overrides); await Store.set('config', S.config);
+      await Store.set('overrides', S.overrides); await guardarConfig();
       await registrar({ accion: 'Restauración de punto automático', despues: fmtF(s.fecha) + ' – ' + s.motivo });
       S.cache = {}; recalcular(); toast('Punto de restauración aplicado.');
     });

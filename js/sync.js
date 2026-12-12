@@ -12,8 +12,9 @@
 (function (root) {
   'use strict';
 
-  const COL_DEC = 'asignacionDecisiones', COL_HIS = 'asignacionHistorial';
+  const COL_DEC = 'asignacionDecisiones', COL_HIS = 'asignacionHistorial', COL_CFG = 'asignacionConfig', DOC_CFG = 'general';
   let remoto = {};            // id -> JSON de lo que hay en Firestore
+  let bajaCfg = null, cfgConectada = false;
   let baja = null, conectado = false, primeraRecibida = false, habilitado = false;
   let alCambiar = null, alEstado = null;
   const limpio = o => JSON.parse(JSON.stringify(o));
@@ -42,7 +43,40 @@
     });
     return true;
   }
-  function desconectar() { if (baja) { try { baja(); } catch (e) { /* ya cerrado */ } baja = null; } conectado = false; primeraRecibida = false; habilitado = false; remoto = {}; }
+  function desconectar() {
+    if (baja) { try { baja(); } catch (e) { /* ya cerrado */ } baja = null; }
+    if (bajaCfg) { try { bajaCfg(); } catch (e) { /* ya cerrado */ } bajaCfg = null; }
+    conectado = false; primeraRecibida = false; habilitado = false; remoto = {}; cfgConectada = false;
+  }
+
+  /* ---------------- Configuración compartida (documento asignacionConfig/general) ---------------- */
+  // Solo estos campos se comparten; lo demás de la configuración (si lo hubiera) queda en el navegador.
+  const CAMPOS_CFG = ['maxHoras', 'horasPorCredito', 'planesAsignables', 'excluirNoCumpleBDC', 'soloContinuidad', 'maxAlternativas'];
+  const soloCfg = c => { const o = {}; CAMPOS_CFG.forEach(k => { if (c && c[k] !== undefined) o[k] = limpio(c[k]); }); return o; };
+  /**
+   * Sigue la configuración compartida. cb(cfg | null, primera) recibe lo que hay en Firestore (null si aún no existe);
+   * no se llama con las escrituras de este mismo navegador. Si falla (sin permiso o sin conexión) la aplicación sigue
+   * con la configuración del navegador.
+   */
+  function conectarConfig(cb) {
+    if (bajaCfg) { try { bajaCfg(); } catch (e) { /* ya cerrado */ } bajaCfg = null; }
+    const c = ctx(); if (!c) return false;
+    let primera = true;
+    bajaCfg = c.fs.onSnapshot(c.fs.doc(c.db, COL_CFG, DOC_CFG), snap => {
+      cfgConectada = true;
+      if (snap.metadata.hasPendingWrites) { primera = false; return; }
+      const esPrimera = primera; primera = false;
+      cb(snap.exists() ? soloCfg(snap.data()) : null, esPrimera);
+    }, err => { cfgConectada = false; console.warn('Configuración compartida: no disponible.', err && err.code); });
+    return true;
+  }
+  /** Guarda la configuración compartida (solo la cuenta del Director de Departamento tiene permiso). */
+  async function empujarConfig(cfg, usuario) {
+    const c = ctx();
+    if (!c || !cfgConectada) return false;
+    await c.fs.setDoc(c.fs.doc(c.db, COL_CFG, DOC_CFG), Object.assign(soloCfg(cfg), { actualizadoPor: String(usuario || ''), _en: c.fs.serverTimestamp() }));
+    return true;
+  }
 
   /** Permite (o no) escribir en Firestore. Se activa al adoptar lo remoto o al subir las decisiones locales. */
   function habilitar(v) { habilitado = !!v; estado(); }
@@ -85,5 +119,5 @@
     } catch (e) { console.warn('Historial compartido: no se pudo leer.', e); return []; }
   }
 
-  root.Sync = { conectar, desconectar, habilitar, empujar, agregarHistorial, leerHistorial, activo: () => conectado && habilitado, conectado: () => conectado, COL_DEC, COL_HIS };
+  root.Sync = { conectar, desconectar, habilitar, empujar, agregarHistorial, leerHistorial, conectarConfig, empujarConfig, configConectada: () => cfgConectada, CAMPOS_CFG, activo: () => conectado && habilitado, conectado: () => conectado, COL_DEC, COL_HIS, COL_CFG };
 })(typeof self !== 'undefined' ? self : this);
