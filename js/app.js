@@ -977,7 +977,7 @@
       const carga = rSlot.docenteId ? (rSlot.f7 && rSlot.f7.cargaTotal != null ? rSlot.f7.cargaTotal : (S.an.carga.get(rSlot.docenteId) || 0)) : 0;
       h.push(env('<div class="card"><div class="card-h"><h3>Docente propuesto 2027-I</h3><div class="btn-row">' + acciones.join('') + '</div></div><div class="card-b">' +
         (profSlot ? '<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><div style="font-size:16px;font-weight:700">' + esc(profSlot.nombre) + (rSlot.esContinuidad ? ' <span class="tag warn">por continuidad 2026-II</span>' : (rSlot.manual ? ' <span class="tag warn">asignación manual</span>' : '')) + '</div><div class="small muted">' + esc(E.nivelCorrespondencia(rSlot.ev)) + ' · puntaje ' + (rSlot.ev ? rSlot.ev.score : '—') + '/100</div></div>' +
-          '<div class="small">Carga total: <b>' + carga + ' / ' + S.config.maxHoras + ' h</b> <span class="loadbar"><span class="' + (carga > S.config.maxHoras ? 'full' : '') + '" style="width:' + Math.min(100, carga / S.config.maxHoras * 100) + '%"></span></span></div></div>' +
+          '<div class="small">Carga total: <b>' + carga + ' / ' + S.config.maxHoras + ' h</b> <span class="loadbar"><span class="' + (carga > S.config.maxHoras ? 'full' : '') + '" style="width:' + Math.min(100, carga / S.config.maxHoras * 100) + '%"></span></span>' + (textoDesglose(profSlot.id) ? '<div class="muted" style="margin-top:2px">Asignaciones de este análisis: ' + esc(textoDesglose(profSlot.id)) + '</div>' : '') + '</div></div>' +
           '<p class="small" style="margin:10px 0 0"><b>Pregrado:</b> ' + esc((profSlot.titulos.find(t => t.nivel === 'Profesional') || {}).titulo || 'no registrado') + ' — <b>' + esc(rSlot.ev && rSlot.ev.pre ? (rSlot.ev.pre.s === 'A' ? 'afín con la asignatura' : rSlot.ev.pre.s === 'N' ? 'no afín con la asignatura (requiere revisión del Director)' : rSlot.ev.pre.s === 'I' && rSlot.ev.pre.sinReq ? 'el perfil no exige un pregrado específico' : 'afinidad por validar') : '') + '</b></p>' +
           '<p class="small" style="margin:6px 0 0">' + esc(E.resumenProfesor(profSlot)) + '</p>'
           : (rSlot.esContinuidad && rSlot.docenteNombre ?
@@ -1309,7 +1309,7 @@
         const asigCell = cs.length ? cs.map(c => esc(c.asignatura) + ' <span class="muted">(' + esc(corto(c.programa)) + ')</span>').join('<br>')
           : (p._anteced2026 ? '<span class="muted">2026-II: ' + p._anteced2026.map(esc).join('<br>2026-II: ') + '</span>' : '<span class="muted">—</span>');
         return '<tr class="click" data-p="' + esc(p.id) + '"><td>' + nombreCell + '</td><td class="small">' + (top ? esc(top.nivel + ': ' + top.titulo) + '<br>' : '') + '<span class="muted">' + esc(pre ? pre.titulo : '—') + '</span></td><td class="num">' + (p.exp ? p.exp.docenciaTotal.toFixed(1) : '—') +
-          '</td><td class="small">' + esc(p.estadoBDC) + '</td><td class="nowrap"><span class="loadbar"><span class="' + (h > S.config.maxHoras ? 'full' : '') + '" style="width:' + Math.min(100, h / S.config.maxHoras * 100) + '%"></span></span> <span class="small">' + h + '/' + S.config.maxHoras + ' h</span></td><td class="small">' +
+          '</td><td class="small">' + esc(p.estadoBDC) + '</td><td class="nowrap"><span class="loadbar"><span class="' + (h > S.config.maxHoras ? 'full' : '') + '" style="width:' + Math.min(100, h / S.config.maxHoras * 100) + '%"></span></span> <span class="small">' + h + '/' + S.config.maxHoras + ' h</span>' + (h ? '<div class="small muted" title="Las propuestas sin aprobar también reservan horas">' + esc(textoDesglose(p.id)) + '</div>' : '') + '</td><td class="small">' +
           asigCell + '</td></tr>';
       }).join('') : '<tr><td colspan="6" class="empty">Sin resultados.</td></tr>') + '</tbody>';
     $('#doc-pager').innerHTML = pages > 1 ? '<span>Página ' + (S.docPage + 1) + ' de ' + pages + '</span><div class="btn-row"><button class="btn sm" data-pg="-1"' + (S.docPage ? '' : ' disabled') + '>‹ Anterior</button><button class="btn sm" data-pg="1"' + (S.docPage < pages - 1 ? '' : ' disabled') + '>Siguiente ›</button></div>' : '';
@@ -1369,6 +1369,17 @@
     toast(ids.length + (ids.length > 1 ? ' asignaturas quitadas' : ' asignatura quitada') + ' a ' + docNombre + '.');
     verDocente(docId);
   }
+  /** Horas de un docente separadas en aprobadas y solo propuestas (las propuestas también reservan carga). */
+  function desgloseCarga(id) {
+    const r1 = x => Math.round(x * 10) / 10;
+    const tot = (S.an && S.an.carga.get(id)) || 0;
+    const apr = Math.min(tot, (S.an && S.an.cargaAprobada && S.an.cargaAprobada.get(id)) || 0);
+    return { tot: r1(tot), apr: r1(apr), prop: r1(tot - apr) };
+  }
+  function textoDesglose(id) {
+    const d = desgloseCarga(id);
+    return d.tot ? d.apr + ' h aprobadas + ' + d.prop + ' h solo propuestas' : '';
+  }
   function verDocente(id) {
     const p = profPorId().get(id);
     const antecedente = docentesAntecedentes().find(x => x.id === id);
@@ -1376,7 +1387,7 @@
       // Sin ficha en la base de formación/experiencia: solo se conoce lo que trae el histórico 2026-II.
       const asig = (S.an.asignados.get(id) || []).map(cid => cursoPorId().get(cid));
       const h = '<div class="notice info">No figura en la base de formación académica ni de experiencia cargada; estos son los únicos datos disponibles, tomados de «Asignación Docente 2026-2».</div>' +
-        (asig.length ? '<div style="margin-top:10px"><b>Asignaturas asignadas (' + (S.an.carga.get(id) || 0) + ' h)</b>' + barraQuitar(asig) + '<ul class="obs">' + asig.map(c => '<li>' + esc(nombreCurso(c)) + ' · ' + esc(corto(c.programa)) + botonQuitar(c.id) + '</li>').join('') + '</ul></div>' : '') +
+        (asig.length ? '<div style="margin-top:10px"><b>Asignaturas asignadas (' + (S.an.carga.get(id) || 0) + ' h)</b> <span class="small muted">' + esc(textoDesglose(id)) + '</span>' + barraQuitar(asig) + '<ul class="obs">' + asig.map(c => '<li>' + esc(nombreCurso(c)) + ' · ' + esc(corto(c.programa)) + botonQuitar(c.id) + '</li>').join('') + '</ul></div>' : '') +
         '<div style="margin-top:10px"><b>Asignatura(s) en 2026-II</b><ul class="obs">' + (antecedente ? antecedente._anteced2026.map(r => '<li>' + esc(r) + '</li>').join('') : '<li class="muted">Sin datos</li>') + '</ul></div>';
       modal({ titulo: (antecedente && antecedente.nombre) || id, html: h, ok: 'Cerrar', sinCancelar: true, ancho: true });
       engancharQuitar(id, (antecedente && antecedente.nombre) || id, asig);
@@ -1389,7 +1400,7 @@
       p.titulos.map(t => '<tr><td>' + esc(t.nivel) + '</td><td>' + esc(t.titulo) + '</td><td class="small">' + esc(t.institucion) + '</td><td>' + esc(t.fecha) + '</td><td>' + (t.graduado === true ? 'Sí' : t.graduado === false ? 'No' : '—') + '</td></tr>').join('') + '</tbody></table></div>' +
       (p.exp ? '<div class="kv"><div><b>Docencia total</b>' + p.exp.docenciaTotal.toFixed(1) + ' años</div><div><b>Universitaria</b>' + p.exp.docenciaUniv.toFixed(1) + '</div><div><b>Instituciones educativas</b>' + p.exp.docenciaIE.toFixed(1) + '</div><div><b>Investigación</b>' + p.exp.investigacion.toFixed(1) + '</div><div><b>Profesional</b>' + p.exp.profesional.toFixed(1) + '</div></div>' +
         '<div class="small">Principales empleadores (docencia): ' + esc(p.exp.empleadores.map(e => e.nombre + ' (' + e.anios.toFixed(1) + ' a.)').join('; ') || '—') + '</div>' : '<div class="muted">Sin registros de experiencia.</div>') +
-      '<div><b>Asignaturas asignadas (' + (S.an.carga.get(id) || 0) + ' h)</b>' + barraQuitar(cs) + '<ul class="obs">' + (cs.map(c => '<li><a href="#" data-c="' + c.id + '">' + esc(nombreCurso(c)) + '</a> · ' + esc(corto(c.programa)) + ' · ' + esc(S.an.resultados.get(c.id).estado) + botonQuitar(c.id) + '</li>').join('') || '<li class="muted">Ninguna</li>') + '</ul></div>';
+      '<div><b>Asignaturas asignadas (' + (S.an.carga.get(id) || 0) + ' h)</b> <span class="small muted">' + esc(textoDesglose(id)) + '</span>' + barraQuitar(cs) + '<ul class="obs">' + (cs.map(c => '<li><a href="#" data-c="' + c.id + '">' + esc(nombreCurso(c)) + '</a> · ' + esc(corto(c.programa)) + ' · ' + esc(S.an.resultados.get(c.id).estado) + botonQuitar(c.id) + '</li>').join('') || '<li class="muted">Ninguna</li>') + '</ul></div>';
     modal({ titulo: p.nombre, html: h, ok: 'Cerrar', sinCancelar: true, ancho: true });
     engancharQuitar(id, p.nombre, cs);
     setTimeout(() => $$('.modal [data-c]').forEach(a => a.onclick = e => { e.preventDefault(); const x = $('.modal-bg [data-x]'); if (x) x.click(); abrirDetalle(a.dataset.c); }), 50);

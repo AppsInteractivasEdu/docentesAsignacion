@@ -1548,7 +1548,16 @@
       if (r.aprobado && ev.tier > 0) r.estado = EST.APROB;
     });
 
-    return { resultados: res, carga, asignados, evalPorPerfil, config: cfg };
+    // Horas que ya están respaldadas por una aprobación del Director («Asignación aprobada»). `carga` cuenta además las
+    // propuestas aún sin aprobar (reservan horas desde que se proponen); la diferencia son las horas «solo propuestas».
+    const cargaAprobada = new Map();
+    res.forEach((r, id) => {
+      if (!r.docenteId || r.estado !== EST.APROB) return;
+      const c = cursoPorIdA.get(id); if (!c) return;
+      cargaAprobada.set(r.docenteId, (cargaAprobada.get(r.docenteId) || 0) + horasDe(c));
+    });
+
+    return { resultados: res, carga, cargaAprobada, asignados, evalPorPerfil, config: cfg };
   }
 
   /* ------------------------------------------------------------------ */
