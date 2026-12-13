@@ -1218,7 +1218,9 @@
     const nivelAnterior = c => { const l = nivelPPI(c.asignatura); return l === 1 ? 6 : l - 1; };
     // En el plan de transición «Diseño Curricular y Evaluación del Aprendizaje» reúne lo que antes se dictaba como
     // «Evaluación del Aprendizaje»: quien dictó esa en 2026-II tiene continuidad (decisión del Departamento).
-    const EQUIV_HISTORICO = [{ asig: 'diseno curricular y evaluacion del aprendizaje', hist: ['evaluacion del aprendizaje'] }];
+    // «Methods of Teaching Foreign Languages I» (transición) equivale a «Didáctica de las Lenguas Extranjeras I» (decisión del Director, 13 dic 2026).
+    const EQUIV_HISTORICO = [{ asig: 'diseno curricular y evaluacion del aprendizaje', hist: ['evaluacion del aprendizaje'] },
+      { asig: 'methods of teaching foreign languages i', hist: ['didactica de las lenguas extranjeras i'] }];
     const equivHistorico = (c, h) => EQUIV_HISTORICO.some(e => norm(c.asignatura) === e.asig && e.hist.some(x => {
       const tx = tokens(x);
       return h.asigN === x || (tx.length > 0 && h.tok.length > 0 && overlap(tx, h.tok) / Math.max(tx.length, h.tok.length) >= 0.8);
