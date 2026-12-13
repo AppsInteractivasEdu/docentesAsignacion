@@ -80,6 +80,7 @@
         const v = typeof c.k === 'function' ? c.k(f) : f[c.k];
         const cell = row.getCell(i + 1);
         cell.value = v == null ? '' : v;
+        if (c.fmt && typeof v === 'number') cell.numFmt = c.fmt;
         cell.alignment = { vertical: 'top', wrapText: true };
         cell.border = { bottom: { style: 'hair', color: { argb: 'FFBFBFBF' } } };
       });
@@ -355,14 +356,7 @@
     hojaResumen(wb, ctx);
     hojaPendientes(wb, ctx, ctx.filas);
     hojaValidacion(wb, ctx, ctx.filas);
-    const programas = [...new Set(ctx.filas.map(f => f.programa))].sort((a, b) => a.localeCompare(b, 'es'));
-    const usados = new Set();
-    programas.forEach(p => {
-      let n = Engine.abreviarPrograma(p);
-      while (usados.has(n)) n = n.slice(0, 28) + '_' + usados.size;
-      usados.add(n);
-      hojaAsignacion(wb, ctx, n, 'Propuesta de asignación docente – ' + p, ctx.filas.filter(f => f.programa === p));
-    });
+    porPrograma(ctx.filas, (nombre, programa, filas) => hojaAsignacion(wb, ctx, nombre, 'Propuesta de asignación docente – ' + programa, filas));
     hojaCarga(wb, ctx);
     hojasFase7(wb, ctx, null);
     hojaMatriz(wb, ctx);
@@ -370,6 +364,222 @@
     hojaCalidad(wb, ctx);
     hojaRegistro(wb, ctx);
     return wb;
+  }
+
+  /** Recorre los programas en orden alfabético con un nombre de hoja único para cada uno. */
+  function porPrograma(filas, fn) {
+    const usados = new Set();
+    [...new Set(filas.map(f => f.programa))].sort((a, b) => a.localeCompare(b, 'es')).forEach(p => {
+      let n = Engine.abreviarPrograma(p);
+      while (usados.has(n)) n = n.slice(0, 28) + '_' + usados.size;
+      usados.add(n);
+      fn(n, p, filas.filter(f => f.programa === p));
+    });
+  }
+
+  /* ---------------- Consolidado específico ---------------- */
+  // Columnas y anchos de la hoja «Consolidado» del modelo entregado por el Director (13 dic 2026).
+  // Las hojas de cada licenciatura llevan exactamente las mismas.
+  const COLS_ESPECIFICO = [
+    ['programa', 26], ['componente', 20], ['codigo', 14], ['asignatura', 32], ['docente', 29.3], ['perfilDocente', 60], ['estado', 20], ['plan', 16],
+    ['semestre', 9], ['creditos', 12.2], ['horas', 10], ['puntaje', 15.3], ['docente2026', 28], ['tipoAsignacion', 16], ['cargaTotal', 19.4], ['grupoTxt', 14],
+  ].map(([k, w]) => Object.assign({}, COLS_ASIG.find(c => c.k === k), { w }))
+    .concat({ h: 'Experiencia Universitaria', k: 'expUniv', w: 19.6, fmt: '0.0 "años"' });
+
+  // Anotaciones manuales de la hoja «Doc. Asig. >8h» del modelo (columna C).
+  const MARCAS_MAS_8H = {
+    'edgardo alfonso escorcia caballero': 'P', 'eric alberto hernandez sastoque': 'P', 'elizabeth carolina cordoba pinedo': 'O',
+    'alex gutierrez moreno': 'P', 'hermes de jesus henriquez algarin': 'P',
+  };
+  const TOPE_HOJA_8H = 8;
+
+  /** Valores únicos como los agrupa una tabla dinámica de Excel (sin distinguir mayúsculas). */
+  function unicos(valores) {
+    const m = new Map();
+    valores.forEach(v => { const k = String(v).toLowerCase(); if (!m.has(k)) m.set(k, String(v)); });
+    return [...m.values()];
+  }
+  const indiceDe = lista => { const m = new Map(lista.map((v, i) => [v.toLowerCase(), i])); return v => m.get(String(v).toLowerCase()); };
+
+  function encabezadoPivote(ws, titulo) {
+    ws.getCell('A3').value = 'Etiquetas de fila';
+    ws.getCell('B3').value = titulo;
+  }
+
+  /** «Hoja1»: cuántas asignaciones tiene cada programa, por asignatura (tabla dinámica sobre «Consolidado»). */
+  function hojaConteo(ws, wsDatos, filas) {
+    ws.columns = [{ width: 71.45 }, { width: 24.9 }];
+    encabezadoPivote(ws, 'Cuenta de Docente asignado');
+    const nCols = wsDatos.getRow(4).actualCellCount;
+    const cabeceras = [];
+    for (let i = 1; i <= nCols; i++) cabeceras.push(String(wsDatos.getCell(4, i).value));
+    const iProg = cabeceras.indexOf('Programa académico'), iAsig = cabeceras.indexOf('Nombre de la asignatura'), iDoc = cabeceras.indexOf('Docente asignado');
+    const es = (a, b) => a.localeCompare(b, 'es');
+    const programas = unicos(filas.map(f => f.programa)).sort(es), asignaturas = unicos(filas.map(f => f.asignatura)).sort(es);
+    const filasPivote = [];
+    let r = 4;
+    const escribir = (texto, n, sangria) => {
+      ws.getCell(r, 1).value = texto; ws.getCell(r, 1).alignment = { horizontal: 'left', indent: sangria };
+      ws.getCell(r, 2).value = n; r++;
+    };
+    programas.forEach((p, ip) => {
+      const delProg = filas.filter(f => f.programa.toLowerCase() === p.toLowerCase());
+      escribir(p, delProg.length, 0);
+      filasPivote.push({ r: 0, x: ip });
+      asignaturas.forEach((a, ia) => {
+        const n = delProg.filter(f => f.asignatura.toLowerCase() === a.toLowerCase()).length;
+        if (!n) return;
+        escribir(a, n, 1);
+        filasPivote.push({ r: 1, x: ia });
+      });
+    });
+    escribir('Total general', filas.length, 0);
+    const ultimaCol = wsDatos.getColumn(nCols).letter;
+    return {
+      hoja: ws.name, nombre: 'TablaDinámica1', ref: 'A3:B' + (r - 1),
+      origen: { hoja: wsDatos.name, ref: 'A4:' + ultimaCol + (4 + filas.length) },
+      campos: cabeceras, ejes: [{ campo: iProg, items: programas }, { campo: iAsig, items: asignaturas }],
+      dato: { campo: iDoc, nombre: 'Cuenta de Docente asignado', cuenta: true }, filas: filasPivote,
+    };
+  }
+
+  /** «Doc. Asig. >8h»: docentes con más de 8 horas, de mayor a menor (tabla dinámica sobre «Carga docente»). */
+  function hojaMas8h(ws, wsCarga) {
+    ws.columns = [{ width: 36.8 }, { width: 22.2 }];
+    const cabeceras = [];
+    for (let i = 1; i <= 6; i++) cabeceras.push(String(wsCarga.getCell(4, i).value));
+    const porNombre = new Map();
+    let ultima = 4;
+    for (let r = 5; r <= wsCarga.rowCount; r++) {
+      const nombre = String(wsCarga.getCell(r, 1).value || ''), horas = wsCarga.getCell(r, 2).value;
+      if (!nombre || typeof horas !== 'number') continue;
+      ultima = r;
+      const k = nombre.toLowerCase(), x = porNombre.get(k) || { nombre, horas: 0 };
+      x.horas += horas; porNombre.set(k, x);
+    }
+    const todos = [...porNombre.values()];
+    const sobre = todos.filter(x => x.horas > TOPE_HOJA_8H).sort((a, b) => b.horas - a.horas);
+    encabezadoPivote(ws, 'Suma de Horas asignadas');
+    if (!sobre.length) { ws.getCell('A4').value = 'Sin docentes con más de ' + TOPE_HOJA_8H + ' horas.'; return null; }
+    sobre.forEach((x, i) => {
+      ws.getCell(4 + i, 1).value = x.nombre; ws.getCell(4 + i, 1).alignment = { horizontal: 'left' };
+      ws.getCell(4 + i, 2).value = x.horas;
+      const marca = MARCAS_MAS_8H[sinTil(x.nombre)];
+      if (marca) ws.getCell(4 + i, 3).value = marca;
+    });
+    const fin = 4 + sobre.length;
+    ws.getCell(fin, 1).value = 'Total general'; ws.getCell(fin, 1).alignment = { horizontal: 'left' };
+    ws.getCell(fin, 2).value = Math.round(sobre.reduce((s, x) => s + x.horas, 0) * 10) / 10;
+    // Primero los que se muestran, en el orden de la tabla; los demás quedan filtrados (ocultos).
+    const items = sobre.map(x => x.nombre).concat(todos.filter(x => x.horas <= TOPE_HOJA_8H).map(x => x.nombre));
+    return {
+      hoja: ws.name, nombre: 'TablaDinámica2', ref: 'A3:B' + fin,
+      origen: { hoja: wsCarga.name, ref: 'A4:F' + ultima },
+      // Orden fijo (sin «ordenar por valor»): así Excel no reordena los empates al recalcular y las marcas no se corren.
+      campos: cabeceras, ejes: [{ campo: 0, items, visibles: sobre.length }],
+      dato: { campo: 1, nombre: 'Suma de Horas asignadas' }, filas: sobre.map((x, i) => ({ r: 0, x: i })),
+    };
+  }
+
+  function libroEspecifico(ExcelJS, ctx) {
+    const wb = nuevoLibro(ExcelJS, 'Asignación docente – Consolidado específico');
+    const profPorId = new Map(ctx.ds.profesores.map(p => [p.id, p]));
+    const filas = ctx.filas.map(f => {
+      const p = f.docenteId ? profPorId.get(f.docenteId) : null;
+      const univ = p && p.exp ? p.exp.docenciaUniv : null;
+      return Object.assign({}, f, { expUniv: univ != null ? Math.round(univ * 10) / 10 : (f.docenteId ? 'Sin dato en la BDC' : '') });
+    });
+    const especifica = (nombre, titulo, lista) => hoja(wb, nombre, titulo, subtitulo(ctx, lista.length + ' asignaturas'), COLS_ESPECIFICO, lista, { estadoCol: 7, xSplit: 4 });
+
+    const wsConteo = wb.addWorksheet('Hoja1');
+    const wsCons = especifica('Consolidado', 'Propuesta de asignación docente – Consolidado de programas', filas);
+    hojaResumen(wb, ctx);
+    hojaPendientes(wb, ctx, ctx.filas);
+    hojaValidacion(wb, ctx, ctx.filas);
+    porPrograma(filas, (nombre, programa, lista) => especifica(nombre, 'Propuesta de asignación docente – ' + programa, lista));
+    const ws8h = wb.addWorksheet('Doc. Asig. >8h');
+    const wsCarga = hojaCarga(wb, ctx);
+    wb.tablasDinamicas = [filas.length ? hojaConteo(wsConteo, wsCons, filas) : null, hojaMas8h(ws8h, wsCarga)].filter(Boolean);
+    wb.views = [{ x: 0, y: 0, width: 28800, height: 15000, visibility: 'visible', activeTab: 1, firstSheet: 0 }];
+    return wb;
+  }
+
+  /*
+   * ExcelJS no sabe crear tablas dinámicas: se agregan al archivo ya generado (un .xlsx es un ZIP de XML).
+   * Las celdas ya van escritas; la tabla solo guarda su definición y Excel la recalcula al abrir.
+   */
+  const xml = s => String(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const XML_CAB = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+  const NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
+  const NS_REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+
+  function xmlCache(t) {
+    const campos = t.campos.map((nombre, i) => {
+      const eje = t.ejes.find(e => e.campo === i);
+      const items = eje ? '<sharedItems count="' + eje.items.length + '">' + eje.items.map(v => '<s v="' + xml(v) + '"/>').join('') + '</sharedItems>' : '<sharedItems/>';
+      return '<cacheField name="' + xml(nombre) + '" numFmtId="0">' + items + '</cacheField>';
+    }).join('');
+    return XML_CAB + '<pivotCacheDefinition ' + NS + ' xmlns:r="' + NS_REL + '" saveData="0" refreshOnLoad="1" createdVersion="6" refreshedVersion="6" minRefreshableVersion="3">' +
+      '<cacheSource type="worksheet"><worksheetSource ref="' + t.origen.ref + '" sheet="' + xml(t.origen.hoja) + '"/></cacheSource>' +
+      '<cacheFields count="' + t.campos.length + '">' + campos + '</cacheFields></pivotCacheDefinition>';
+  }
+
+  function xmlPivote(t, cacheId) {
+    const campos = t.campos.map((nombre, i) => {
+      const eje = t.ejes.find(e => e.campo === i), dato = t.dato.campo === i ? ' dataField="1"' : '';
+      if (!eje) return '<pivotField' + dato + ' showAll="0"/>';
+      const visibles = eje.visibles == null ? eje.items.length : eje.visibles;
+      const items = eje.items.map((v, j) => '<item' + (j >= visibles ? ' h="1"' : '') + ' x="' + j + '"/>').join('') + '<item t="default"/>';
+      return '<pivotField axis="axisRow"' + dato + ' showAll="0"><items count="' + (eje.items.length + 1) + '">' + items + '</items></pivotField>';
+    }).join('');
+    const x = v => v ? '<x v="' + v + '"/>' : '<x/>';
+    const filas = t.filas.map(f => '<i' + (f.r ? ' r="' + f.r + '"' : '') + '>' + x(f.x) + '</i>').join('') + '<i t="grand"><x/></i>';
+    return XML_CAB + '<pivotTableDefinition ' + NS + ' name="' + xml(t.nombre) + '" cacheId="' + cacheId + '" applyNumberFormats="0" applyBorderFormats="0" applyFontFormats="0" applyPatternFormats="0" applyAlignmentFormats="0" applyWidthHeightFormats="0" dataCaption="Valores" updatedVersion="6" minRefreshableVersion="3" useAutoFormatting="1" itemPrintTitles="1" createdVersion="6" indent="0" outline="1" outlineData="1" multipleFieldFilters="0">' +
+      '<location ref="' + t.ref + '" firstHeaderRow="1" firstDataRow="1" firstDataCol="1"/>' +
+      '<pivotFields count="' + t.campos.length + '">' + campos + '</pivotFields>' +
+      '<rowFields count="' + t.ejes.length + '">' + t.ejes.map(e => '<field x="' + e.campo + '"/>').join('') + '</rowFields>' +
+      '<rowItems count="' + (t.filas.length + 1) + '">' + filas + '</rowItems><colItems count="1"><i/></colItems>' +
+      '<dataFields count="1"><dataField name="' + xml(t.dato.nombre) + '" fld="' + t.dato.campo + '"' + (t.dato.cuenta ? ' subtotal="count"' : '') + ' baseField="0" baseItem="0"/></dataFields>' +
+      '<pivotTableStyleInfo name="PivotStyleLight16" showRowHeaders="1" showColHeaders="1" showRowStripes="0" showColStripes="0" showLastColumn="1"/></pivotTableDefinition>';
+  }
+
+  /** Devuelve el archivo (ArrayBuffer/Buffer) con las tablas dinámicas descritas en `tablas`. */
+  async function insertarTablasDinamicas(JSZip, buffer, tablas) {
+    if (!tablas || !tablas.length) return buffer;
+    const zip = await JSZip.loadAsync(buffer);
+    const leer = ruta => zip.file(ruta).async('string');
+    const atributo = (etiqueta, n) => { const m = etiqueta.match(new RegExp('\\s' + n + '="([^"]*)"')); return m ? m[1] : ''; };
+    let libro = await leer('xl/workbook.xml'), relsLibro = await leer('xl/_rels/workbook.xml.rels'), tipos = await leer('[Content_Types].xml');
+    const relaciones = relsLibro.match(/<Relationship [^>]*>/g) || [];
+    const hojas = libro.match(/<sheet [^>]*>/g) || [];
+    const rel = (id, tipo, destino) => '<Relationship Id="' + id + '" Type="' + NS_REL + '/' + tipo + '" Target="' + destino + '"/>';
+    const override = (parte, tipo) => '<Override PartName="/' + parte + '" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.' + tipo + '+xml"/>';
+    let caches = '';
+    for (let i = 0; i < tablas.length; i++) {
+      const t = tablas[i], n = i + 1, cacheId = 10 + i, rid = 'rIdPivot' + n;
+      const hojaXml = hojas.find(h => atributo(h, 'name') === xml(t.hoja));
+      const destino = hojaXml && atributo(relaciones.find(r => atributo(r, 'Id') === atributo(hojaXml, 'r:id')) || '', 'Target');
+      if (!destino) throw new Error('No se encontró la hoja «' + t.hoja + '» al crear la tabla dinámica.');
+      const archivo = destino.split('/').pop();
+      zip.file('xl/pivotCache/pivotCacheDefinition' + n + '.xml', xmlCache(t));
+      zip.file('xl/pivotTables/pivotTable' + n + '.xml', xmlPivote(t, cacheId));
+      zip.file('xl/pivotTables/_rels/pivotTable' + n + '.xml.rels', XML_CAB + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+        rel('rId1', 'pivotCacheDefinition', '../pivotCache/pivotCacheDefinition' + n + '.xml') + '</Relationships>');
+      const rutaRels = 'xl/worksheets/_rels/' + archivo + '.rels';
+      let relsHoja = zip.file(rutaRels) ? await leer(rutaRels) : XML_CAB + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>';
+      relsHoja = relsHoja.replace('</Relationships>', rel(rid, 'pivotTable', '../pivotTables/pivotTable' + n + '.xml') + '</Relationships>');
+      zip.file(rutaRels, relsHoja);
+      relsLibro = relsLibro.replace('</Relationships>', rel(rid, 'pivotCacheDefinition', 'pivotCache/pivotCacheDefinition' + n + '.xml') + '</Relationships>');
+      caches += '<pivotCache cacheId="' + cacheId + '" r:id="' + rid + '"/>';
+      tipos = tipos.replace('</Types>', override('xl/pivotCache/pivotCacheDefinition' + n + '.xml', 'pivotCacheDefinition') + override('xl/pivotTables/pivotTable' + n + '.xml', 'pivotTable') + '</Types>');
+    }
+    // <pivotCaches> va después de calcPr (o de los nombres definidos, o de las hojas), según el orden del formato.
+    const tras = [/<calcPr[^>]*\/>/, /<\/calcPr>/, /<\/definedNames>/, /<definedNames\/>/, /<\/sheets>/].find(re => re.test(libro));
+    libro = libro.replace(tras, m => m + '<pivotCaches>' + caches + '</pivotCaches>');
+    zip.file('xl/workbook.xml', libro);
+    zip.file('xl/_rels/workbook.xml.rels', relsLibro);
+    zip.file('[Content_Types].xml', tipos);
+    return zip.generateAsync({ type: typeof window === 'undefined' ? 'nodebuffer' : 'arraybuffer', compression: 'DEFLATE' });
   }
 
   function libroPendientes(ExcelJS, ctx) {
@@ -528,5 +738,5 @@
     return String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[()]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^Licenciatura_en_/i, 'Lic_').replace(/_+$/, '');
   }
 
-  return { contexto, libroPrograma, libroConsolidado, libroPendientes, libroInventario, libroMatriz, libroComparativo, libroAutorizaciones, libroNecesidades, nombreArchivo, fmtFecha, COLS_ASIG };
+  return { contexto, libroPrograma, libroConsolidado, libroEspecifico, insertarTablasDinamicas, libroPendientes, libroInventario, libroMatriz, libroComparativo, libroAutorizaciones, libroNecesidades, nombreArchivo, fmtFecha, COLS_ASIG };
 });

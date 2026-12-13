@@ -1058,6 +1058,11 @@ ul.obs li { margin-bottom: 6px; line-height: 1.45; }
   text-shadow: -1px -1px 0 rgba(0,0,0,.55), 1px -1px 0 rgba(0,0,0,.55), -1px 1px 0 rgba(0,0,0,.55), 1px 1px 0 rgba(0,0,0,.55); }
 .btn.btn-necesidades:hover:not(:disabled) { background: #187534; border-color: #0f5324; color: #fff; }
 
+/* Botón «Consolidado específico»: amarillo, letras blancas con leve contorno negro */
+.btn.btn-especifico { background: #f2b705; border-color: #b98a00; color: #fff; font-weight: 600;
+  text-shadow: -1px -1px 0 rgba(0,0,0,.7), 1px -1px 0 rgba(0,0,0,.7), -1px 1px 0 rgba(0,0,0,.7), 1px 1px 0 rgba(0,0,0,.7); }
+.btn.btn-especifico:hover:not(:disabled) { background: #d9a300; border-color: #9a7300; color: #fff; }
+
 /* Tarjeta «Docente propuesto 2027-I»: encabezado con el nombre y tres cuadros (estudios, experiencia y carga) */
 .dp-head { align-items: flex-start; }
 .dp-id { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
